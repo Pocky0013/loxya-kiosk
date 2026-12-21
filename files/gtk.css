@@ -1,0 +1,39 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@define-color theme_selected_bg_color #046cb2;
+window.background, dialog.background, .background {
+  background-color: #0c2a4d;
+  background-image: none;
+  color: #f6fbff;
+}
+window.background > box, dialog.background > box {
+  border: 1px solid #204768;
+  padding: 6px;
+}
+button, entry, combobox button {
+  min-height: 34px;
+  padding: 3px 12px;
+  border: 1px solid #426588;
+  border-radius: 7px;
+  box-shadow: none;
+  text-shadow: none;
+  background-image: none;
+  background-color: #15395e;
+  color: #f6fbff;
+}
+button label, button arrow, button cellview {color: inherit; text-shadow: none;}
+entry {background-color: #061e39; caret-color: #ffffff; }
+entry:focus, button:focus {border-color: #25b6ff; box-shadow: 0 0 0 1px #25b6ff;}
+button:hover, combobox button:hover {background-color: #214e76;}
+button.default, button.suggested-action, buttonbox > button:last-child {
+  background-color: #00a6ff;
+  border-color: #00a6ff;
+  color: #041b34;
+  font-weight: bold;
+}
+button.default:hover, button.suggested-action:hover, buttonbox > button:last-child:hover {
+  background-color: #58c6ff;
+}
+button:disabled, entry:disabled {opacity: 0.65;}
+menu, menuitem {background-color: #102f52; color: #f6fbff;}
+menuitem:hover, menuitem:selected, selection {background-color: #0569ab; color: white;}
+.error {color: #ffb6ae;}

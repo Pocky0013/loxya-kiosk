@@ -1,0 +1,8 @@
+#!/bin/sh
+# Lancement direct pour le kiosque, bureau d'origine pour les autres.
+if id -nG | tr ' ' '\n' | grep -qx loxya; then
+    /usr/bin/kanshi &
+    /opt/loxya-kiosk/kiosk.sh &
+else
+    /bin/sh /var/lib/loxya-kiosk/original/autostart
+fi
