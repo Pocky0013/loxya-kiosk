@@ -6,15 +6,32 @@
 | `personal/avatar.png` | Icône de compte par défaut | 256 × 256, PNG transparent avec marge |
 | `personal/transition.png` | Fond derrière Chromium pendant son démarrage | 1920 × 1080, logo centré et texte court |
 
-## Dépôt privé facultatif
+## Trois façons de préparer le terminal
 
-Créer un dépôt privé distinct et déposer les trois PNG à sa racine. Sur le Pi, donner au compte de maintenance un accès en lecture seule, par exemple avec une clé de déploiement SSH. Depuis la racine du projet public, remplacer l’adresse d’exemple et lancer sans sudo avant [l’installation](installation.md).
+**Apparence du système.** Sur une copie neuve du projet, lancer `bash setup.sh` et répondre non à la question sur le dépôt privé. Aucun compte GitHub n’est nécessaire.
 
-```bash
-bash personal.sh git@github.com:organisation/kiosk-prive.git
-```
+**Images locales.** Créer le dossier avec `mkdir -p local` dans le projet puis y copier `login.png`, `transition.png` et `avatar.png`. Lancer l’assistant et répondre non à la récupération privée. Cette option convient aussi aux organisations qui ne souhaitent pas héberger leurs images sur GitHub.
 
-Le script clone le dépôt dans `personal/`. Les appels suivants récupèrent les mises à jour sans fusion automatique et refusent les changements locaux. Aucune connexion à Git n’est nécessaire au démarrage du kiosque.
+<a id="depot-prive"></a>
+## Dépôt privé de votre organisation
+
+Cette option permet de distribuer une même identité visuelle à plusieurs postes sans modifier le kit commun. Un seul dépôt privé suffit pour tous les postes qui partagent les mêmes images. Les mises à jour se font à la demande.
+
+### Préparation sur GitHub
+
+1. Dans votre compte ou organisation, [créer un dépôt](https://github.com/new) indépendant, par exemple `kiosk-visuels`. Sélectionner **Private**. Aucune copie du code public n’est nécessaire.
+2. Sur la branche par défaut, ajouter ensemble les trois PNG du tableau **à la racine du dépôt**. Respecter les minuscules. Ne pas créer de sous-dossier `personal`. Un README facultatif peut décrire le thème.
+3. Dans **Code → SSH**, copier l’adresse de la forme `git@github.com:organisation/kiosk-visuels.git`. Ouvrir **Settings → Deploy keys → Add deploy key**. Un administrateur du dépôt doit pouvoir ajouter la clé. Si l’organisation interdit ces clés, choisir les images locales.
+
+### Association d’un poste
+
+1. Sur le Pi, lancer `bash setup.sh` depuis le projet public. Répondre oui à la récupération du thème et confirmer l’installation. Après l’installation des dépendances, coller l’adresse SSH demandée.
+2. L’assistant génère une paire Ed25519 dans `~/.ssh/loxya_kiosk` et `~/.ssh/loxya_kiosk.pub` ou réutilise la paire existante. Choisir une phrase secrète si souhaité. Elle pourra être demandée lors des synchronisations. La clé utilisée pour administrer le Pi depuis votre ordinateur est indépendante.
+3. Copier uniquement la ligne publique affichée, qui commence par `ssh-ed25519`. Dans GitHub, nommer la clé d’après le poste, coller cette ligne, laisser **Allow write access** décoché et valider. Ne jamais copier la clé privée hors du Pi. [Guide GitHub des clés de déploiement](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys).
+4. Revenir au terminal et appuyer sur Entrée. Au premier accès, comparer l’empreinte proposée avec les [empreintes officielles de GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints) avant de l’accepter. En cas de différence, interrompre la connexion.
+5. Le kit clone le dépôt dans `personal/` et mémorise le choix de clé dans la configuration Git de cette copie uniquement. L’installation continue après vérification des fichiers. Le démarrage quotidien du kiosque ne contacte pas GitHub.
+
+Pour un autre terminal, reprendre l’association avec une nouvelle clé propre à ce poste. Pour révoquer un terminal, retirer sa clé dans **Deploy keys**. Le dépôt reste accessible aux autres postes.
 
 ## Choix des images
 
@@ -31,7 +48,7 @@ Après connexion, swaybg affiche la transition en arrière-plan. Chromium la rec
 ## Actualiser un thème installé
 
 ```bash
-bash personal.sh
+bash personal.sh &&
 sudo bash install.sh images
 ```
 

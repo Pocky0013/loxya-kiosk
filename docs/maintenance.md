@@ -38,4 +38,27 @@ Le lanceur effectue au maximum trois essais par session, séparés de trois seco
 
 Depuis SSH, après fermeture des sessions concernées, lancer `sudo bash install.sh undo` dans le dépôt. La commande restaure le démarrage Labwc et, si personnalisé, le formulaire initial. Elle s’arrête en cas de modification concurrente. Comparer alors les fichiers avec les copies de `/var/lib/loxya-kiosk/original/` avant d’intervenir.
 
-Les comptes, profils, fichiers installés, dépendances, réglages VNC et choix de connexion manuelle restent en place. Pour changer de version, restaurer avec l’ancien script avant de mettre à jour le dépôt et de réinstaller. Après une mise à jour du système, refaire les essais de connexion.
+Les comptes, profils, fichiers installés, dépendances, réglages VNC et choix de connexion manuelle restent en place. Après une mise à jour du système, refaire les essais de connexion.
+
+## Mettre à jour le logiciel
+
+Fermer les sessions kiosque. Depuis le dépôt public, vérifier ses éventuelles modifications avec `git status` puis exécuter :
+
+```bash
+git pull --ff-only && bash setup.sh update
+```
+
+Cette commande remplace le lanceur Chromium et le démarrage Labwc. Elle conserve l’URL, les comptes, les profils, le thème et la sauvegarde initiale. Le script vérifie les fichiers gérés, sauvegarde la version précédente dans `/var/lib/loxya-kiosk/update.*` et tente de la rétablir en cas d’erreur de copie. Sur une ancienne installation sans copie de référence du lanceur, vérifier manuellement les adaptations avant la première mise à jour. Relire les notes de version si les dépendances ou le thème changent. Pour les PNG seuls, suivre [la mise à jour du thème](personnalisation.md#actualiser-un-thème-installé).
+
+## Interruption de l’assistant
+
+Les journaux d’installation et de mise à jour se trouvent dans `~/.local/state/loxya-kiosk/` sous le compte de maintenance. Ils consignent les étapes et le code de sortie en cas d’échec. Lire aussi le message à l’écran. Pour diagnostiquer une incompatibilité, relever les informations suivantes.
+
+```bash
+cat /etc/os-release
+dpkg --print-architecture
+sudo lightdm --show-config
+systemctl cat getty@tty1.service
+```
+
+Si le kiosque n’est pas encore installé, corriger l’erreur puis relancer `bash setup.sh`. Les comptes déjà créés pourront être repris. Si le kiosque est installé, utiliser `bash setup.sh undo` pour retrouver le bureau avant de réinstaller. Cela conserve les paquets, comptes, réglages de démarrage et accès distants. Pour désactiver WayVNC, voir la section Écran distant. Pour retirer l’accès aux images, supprimer la clé du poste dans les réglages du dépôt privé. Cette révocation ne supprime pas les copies locales.

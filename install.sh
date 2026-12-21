@@ -10,6 +10,34 @@ auto=/etc/xdg/labwc/autostart
 conf=/etc/lightdm/pi-greeter.conf
 save=/var/lib/loxya-kiosk/original
 theme=/usr/share/themes/LoxyaKiosk/gtk-3.0
+if [[ ${1:-} == update ]]; then
+    [[ -f $base/.managed && -f $save/autostart ]] || fail 'Installation absente'
+    cmp -s "$auto" "$save/autostart.installed" || fail 'Autostart modifié localement'
+    if [[ -f $save/kiosk.sh.installed ]]; then
+        cmp -s "$base/kiosk.sh" "$save/kiosk.sh.installed" || fail 'Lanceur modifié localement'
+    fi
+    bash -n files/kiosk.sh
+    sh -n files/autostart
+    backup=$(mktemp -d /var/lib/loxya-kiosk/update.XXXXXXXX)
+    cp -a "$auto" "$base/kiosk.sh" "$backup/"
+    rollback_update(){
+        cp -a "$backup/kiosk.sh" "$base/kiosk.sh"
+        cp -a "$backup/autostart" "$auto"
+        cp -a "$backup/autostart" "$save/autostart.installed"
+        cp -a "$backup/kiosk.sh" "$save/kiosk.sh.installed"
+    }
+    trap rollback_update EXIT
+    for src in kiosk.sh autostart; do
+        install -m755 "files/$src" "$save/$src.installed"
+    done
+    install -m755 files/kiosk.sh "$base/kiosk.sh"
+    install -m755 files/autostart "$auto"
+    cmp files/kiosk.sh "$base/kiosk.sh"
+    cmp files/autostart "$auto"
+    trap - EXIT
+    echo "Version précédente sauvegardée dans $backup"
+    exit 0
+fi
 if [[ ${1:-} == undo ]]; then
     [[ -f $save/autostart ]] || fail 'Sauvegarde absente'
     for path in "$auto" "$conf"; do
@@ -64,11 +92,19 @@ fi
 groupadd -f loxya
 install -d -m755 "$save" "$base"
 cp -a "$auto" "$save/autostart"
+restore_startup(){
+    cp -a "$save/autostart" "$auto"
+    if [[ -f $save/pi-greeter.conf ]]; then cp -a "$save/pi-greeter.conf" "$conf"; fi
+    mv "$save" "$save.failed-$(date +%s%N)"
+}
+trap restore_startup EXIT
 touch "$base/.managed"
+install -m755 files/kiosk.sh "$save/kiosk.sh.installed"
 printf '%s\n' "$url" > "$base/url"
 install -m755 files/kiosk.sh "$base/kiosk.sh"
 if [[ -n $images ]]; then
-    cp -a "$conf" "$save/pi-greeter.conf"
+    cp -a "$conf" "$save/greeter.tmp"
+    mv "$save/greeter.tmp" "$save/pi-greeter.conf"
     install -d -m755 "$theme"
     install -m644 files/gtk.css "$theme/gtk.css"
     copy_images
@@ -79,4 +115,5 @@ if [[ -n $images ]]; then
 fi
 install -m755 files/autostart "$save/autostart.installed"
 install -m755 files/autostart "$auto"
-echo 'Installation terminée. Vérifier les comptes et désactiver la connexion automatique avant le test.'
+trap - EXIT
+echo 'Kiosque installé.'

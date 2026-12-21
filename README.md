@@ -4,6 +4,32 @@ Un terminal partagé pour les équipes qui préparent et réceptionnent du maté
 
 **Projet communautaire indépendant, en phase de test.** Le prototype tourne sur Raspberry Pi 4B avec Raspberry Pi OS Trixie 64 bits, LightDM et Labwc. Cette adaptation générique a été testée en simulation. La validation sur une installation vierge reste à faire.
 
+## Démarrage rapide
+
+Installer **Raspberry Pi OS Trixie 64 bits avec bureau** sur un SSD vierge avec Raspberry Pi Imager. Depuis le compte de maintenance du Pi connecté à Internet, lancer les commandes suivantes.
+
+```bash
+sudo apt-get update &&
+sudo apt-get install -y git &&
+git clone https://github.com/Pocky0013/loxya-kiosk.git &&
+cd loxya-kiosk &&
+bash setup.sh
+```
+
+L’assistant vérifie la compatibilité avant l’installation. Il guide la création des comptes, configure le démarrage et propose WayVNC et la personnalisation des écrans. Pour vérifier le poste seul, lancer `bash setup.sh check` depuis le projet. [Guide complet depuis un SSD vierge](docs/installation.md).
+
+## Pourquoi deux dépôts ?
+
+Le dépôt public suffit pour installer le kiosque. Il contient les scripts communs et la documentation. Chaque organisation peut mettre à jour le kit sans publier ses fichiers internes. Le second dépôt est facultatif et appartient à l’organisation qui utilise le terminal.
+
+| Besoin | Préparation |
+| --- | --- |
+| Garder l’apparence du système | Répondre non à la récupération d’un thème privé. |
+| Habiller un seul poste sans GitHub privé | Copier les trois PNG dans `local/` avant l’installation. |
+| Partager un thème entre plusieurs postes | Créer son propre dépôt privé. Chaque terminal le récupère dans `personal/` avec sa propre clé en lecture seule. |
+
+[Préparer les images, configurer GitHub et actualiser le thème](docs/personnalisation.md). Les dossiers `local/` et `personal/` sont ignorés par le Git public. Les images déployées sont visibles sur le poste.
+
 ## Utilisation au dépôt
 
 1. Choisir son compte sur l’écran de connexion Linux.

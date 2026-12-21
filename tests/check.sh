@@ -2,6 +2,7 @@
 # Banc de test isolé, sans sudo, sans serveur graphique.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash tests/setup.sh
 bash -n install.sh
 bash -n files/kiosk.sh
 sh -n files/autostart

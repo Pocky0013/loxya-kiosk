@@ -1,0 +1,148 @@
+#!/bin/bash
+# Assistant de préparation d'un poste neuf. Git reste sous le compte de maintenance.
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+fail(){ echo "$*" >&2; exit 1; }
+(( EUID != 0 )) || fail 'Lancer bash setup.sh sans sudo.'
+PATH="$PATH:/usr/sbin:/sbin"
+mode=${1:-install}
+case "$mode" in
+    install|check|update|undo) ;;
+    *) fail 'Usage : bash setup.sh [check|install|update|undo]' ;;
+esac
+ask(){
+    local reply
+    read -rp "$1 [o/N] " reply || exit 1
+    [[ $reply == [oO] || $reply == oui ]]
+}
+state=/var/lib/loxya-kiosk/original
+if [[ $mode == undo ]]; then
+    ask 'Restaurer le bureau et le formulaire d’origine ?' || exit 0
+    exec sudo bash install.sh undo
+fi
+
+# Contrôles sans installation de paquet ni écriture système.
+. /etc/os-release
+echo "Système détecté : $PRETTY_NAME ($(dpkg --print-architecture))"
+[[ ${VERSION_CODENAME:-} == trixie && $(dpkg --print-architecture) == arm64 ]] ||
+    fail 'Version non validée. Utiliser Raspberry Pi OS Trixie 64 bits avec bureau.'
+grep -aq 'Raspberry Pi' /proc/device-tree/model || fail 'Raspberry Pi non détecté.'
+for tool in git sudo raspi-config lightdm labwc; do
+    command -v "$tool" >/dev/null || fail "Outil manquant : $tool. Vérifier l’image avec bureau."
+done
+[[ $(systemctl get-default) == graphical.target && -f /etc/xdg/labwc/autostart &&
+   -f /etc/lightdm/pi-greeter.conf && -f /etc/init.d/lightdm ]] || fail 'Bureau LightDM/Labwc requis.'
+session=$(sudo lightdm --show-config 2>&1)
+grep -Eq 'user-session=[[:space:]]*(rpd-)?labwc[[:space:]]*$' <<< "$session" || fail 'Session Labwc non reconnue.'
+grep -Eq 'greeter-session=[[:space:]]*pi-greeter(-labwc)?[[:space:]]*$' <<< "$session" || fail 'Formulaire pi-greeter non reconnu.'
+if compgen -G '/etc/xdg/autostart/*loxya*.desktop' >/dev/null || compgen -G "/opt/*/loxya/kiosk.sh" >/dev/null; then
+    fail 'Prototype détecté. Utiliser un support neuf. Voir docs/terrain.md.'
+fi
+if id -nG | grep -qw loxya; then fail 'Utiliser un compte de maintenance hors du groupe loxya.'; fi
+for file in install.sh personal.sh files/kiosk.sh files/autostart; do bash -n "$file"; done
+[[ -r files/gtk.css ]] || fail 'Thème absent.'
+echo 'Prérequis du bureau vérifiés.'
+[[ $mode != check ]] || exit 0
+if [[ $mode == install ]]; then
+    [[ ! -e $state ]] || fail 'Installation existante. Utiliser update ou undo.'
+else
+    [[ -f $state/autostart && -f /opt/loxya-kiosk/.managed ]] || fail 'Installation gérée absente.'
+fi
+
+umask 077
+mkdir -p "$HOME/.local/state/loxya-kiosk"
+log=$(mktemp "$HOME/.local/state/loxya-kiosk/$mode.XXXXXXXX.log")
+echo "Journal des étapes : $log"
+step(){ echo "$1"; printf '%s %s\n' "$(date -Is)" "$1" >> "$log"; }
+trap 'rc=$?; if ((rc)); then step "Interruption (code $rc). Voir docs/maintenance.md"; fi' EXIT
+
+private_images(){
+    local remote key sshcmd
+    read -rp 'Adresse SSH du dépôt (git@github.com:organisation/depot.git) : ' remote
+    [[ $remote =~ ^git@github\.com:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$ ]] || fail 'Adresse SSH GitHub incorrecte.'
+    key="$HOME/.ssh/loxya_kiosk"
+    mkdir -p "$HOME/.ssh"
+    if [[ ! -e $key && ! -e $key.pub ]]; then
+        ssh-keygen -q -t ed25519 -C loxya-kiosk -f "$key"
+    fi
+    [[ -f $key && -f $key.pub ]] || fail 'Paire de clés incomplète. Aucun fichier remplacé.'
+    echo 'Dans le dépôt privé, Settings → Deploy keys → Add deploy key. Laisser Allow write access décoché.'
+    cat "$key.pub"
+    echo 'Vérifier l’empreinte du serveur sur https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints'
+    read -rp 'Une fois la clé publique ajoutée, appuyer sur Entrée. '
+    sshcmd='ssh -o IdentitiesOnly=yes -i ~/.ssh/loxya_kiosk'
+    GIT_SSH_COMMAND="$sshcmd" bash personal.sh "$remote"
+    git -C personal config --local core.sshCommand "$sshcmd"
+    for img in login transition avatar; do
+        [[ -f personal/$img.png ]] || fail "Image absente : personal/$img.png"
+    done
+}
+
+if [[ $mode == update ]]; then
+    ask 'Actualiser le lanceur et le démarrage Labwc depuis cette copie du projet ?' || exit 0
+    step 'Mise à jour du kiosque'
+    sudo bash install.sh update
+    step 'Mise à jour terminée. Rouvrir la session.'
+    exit 0
+fi
+
+read -rp 'URL HTTPS de Loxya sans identifiants : ' url
+[[ $url =~ ^https://[[:alnum:].-]+(:[0-9]+)?(/[^[:space:]@?#]*)?$ ]] || fail 'Adresse HTTPS incorrecte.'
+read -rp 'Comptes Linux des collaborateurs séparés par des espaces : ' -a users
+(( ${#users[@]} )) || fail 'Indiquer au moins un compte.'
+for user in "${users[@]}"; do
+    [[ $user =~ ^[a-z][a-z0-9_-]{0,30}$ && $user != "$(id -un)" && $user != root ]] || fail "Compte interdit : $user"
+    if id "$user" >/dev/null 2>&1; then
+        uid=$(id -u "$user")
+        [[ $uid -ge 1000 && $uid -lt 60000 ]] || fail 'Compte système interdit.'
+        if id -nG "$user" | grep -qw sudo; then fail 'Compte administrateur interdit.'; fi
+        ask "Utiliser le compte existant $user en mode kiosque ?" || exit 1
+    fi
+done
+vnc=no
+packages=(chromium kanshi swaybg openssh-client)
+if ask 'Activer WayVNC sur un réseau de confiance ?'; then
+    packages+=(wayvnc)
+    vnc=yes
+fi
+private=no
+if ask 'Récupérer les trois PNG depuis un dépôt GitHub privé ?'; then
+    private=yes
+else
+    echo 'Les images déjà présentes dans personal/ ou local/ seront détectées automatiquement.'
+fi
+echo "Paquets : ${packages[*]}. Comptes : ${users[*]}. Connexion manuelle au démarrage."
+ask 'Appliquer cette configuration sur ce poste ?' || exit 0
+step 'Dépendances'
+sudo apt-get update
+sudo apt-get install -y "${packages[@]}"
+if [[ $private == yes ]]; then
+    step 'Synchronisation des images'
+    private_images
+fi
+step 'Comptes et groupe'
+sudo groupadd -f loxya
+for user in "${users[@]}"; do
+    if ! id "$user" >/dev/null 2>&1; then sudo adduser "$user"; fi
+    sudo usermod -aG loxya "$user"
+    id -nG "$user" | grep -qw loxya || fail 'Groupe non appliqué.'
+done
+step 'Démarrage graphique avec identification'
+sudo raspi-config nonint do_boot_behaviour B3
+session=$(sudo lightdm --show-config 2>&1)
+tty=$(systemctl cat getty@tty1.service)
+if grep -Eq 'autologin-user=[[:space:]]*[^[:space:]]' <<< "$session" ||
+   grep -Eq '^ExecStart=.*--autologin' <<< "$tty"; then
+    fail 'Connexion automatique encore active. Vérifier LightDM et tty1.'
+fi
+if [[ $vnc == yes ]]; then
+    step 'Accès distant'
+    sudo raspi-config nonint do_vnc 0
+    systemctl is-enabled wayvnc.service
+fi
+step 'Installation du kiosque'
+sudo bash install.sh "$url"
+cmp files/autostart /etc/xdg/labwc/autostart
+cmp files/kiosk.sh /opt/loxya-kiosk/kiosk.sh
+step 'Installation terminée. Vérifier le réseau et fermer les autres sessions avant redémarrage.'
+if ask 'Redémarrer maintenant ?'; then sudo reboot; fi

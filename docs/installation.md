@@ -1,63 +1,51 @@
-# Installer un terminal neuf
+# Installer un terminal sur un SSD vierge
 
-Prévoir Raspberry Pi OS **avec bureau** (Trixie 64 bits), une connexion réseau et une alimentation adaptée. Créer un compte de maintenance dans Raspberry Pi Imager. Activer SSH si nécessaire et tester la connexion depuis un autre poste avant de modifier le démarrage.
+Le projet fournit les scripts du kiosque. Raspberry Pi Imager fournit le système et APT télécharge les logiciels depuis les dépôts de la distribution. Aucun fichier de la carte SD de test n’est nécessaire.
 
-## 1. Vérifier la session
+## 1. Préparer le SSD
 
-Depuis le compte de maintenance, contrôler la configuration.
+1. Sur le Mac ou le PC, ouvrir [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Choisir le modèle de Raspberry et **Raspberry Pi OS avec bureau, Trixie 64 bits**. Vérifier la version proposée avant l’écriture. La variante Lite ne contient pas la session graphique requise.
+2. Identifier le SSD par sa capacité. **L’écriture efface le support sélectionné.** Personnaliser le nom du poste, par exemple `loxya-kiosk`, le clavier, le pays, le fuseau horaire et le Wi-Fi si nécessaire. Créer un administrateur, par exemple `maintenance`, et activer SSH. Privilégier une clé publique du poste de maintenance.
+3. Après vérification de l’écriture, éjecter le SSD. Pi éteint, retirer la carte SD et brancher le SSD sur un port USB 3. Démarrer avec une alimentation adaptée. Sur les premiers Pi 4, contrôler le [démarrage USB et le bootloader](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#usb-mass-storage-boot) en cas d’échec.
+4. Depuis le Mac, lancer `ssh maintenance@loxya-kiosk.local` en adaptant les noms. Si nécessaire, utiliser l’adresse IP du Pi. Les commandes suivantes s’exécutent **sur le Pi**, depuis le compte de maintenance.
 
-```bash
-systemctl get-default
-sudo lightdm --show-config
-cat /etc/xdg/labwc/autostart
-ls /usr/share/wayland-sessions/
-```
-
-Le prototype utilise `graphical.target`, `rpd-labwc` et `pi-greeter-labwc`. Le fichier de démarrage d’origine lance le bureau et le panneau. Si le poste utilise un autre environnement, arrêter ici. Vérifier aussi qu’aucun fichier personnel `~/.config/labwc/autostart` ne remplace celui du système dans les comptes concernés.
-
-## 2. Installer les dépendances et récupérer le projet
+## 2. Récupérer le kit public
 
 ```bash
-sudo apt update
-sudo apt install git chromium kanshi swaybg
-git clone https://github.com/Pocky0013/loxya-kiosk.git
-cd loxya-kiosk
-bash tests/check.sh
+sudo apt-get update &&
+sudo apt-get install -y git &&
+git clone https://github.com/Pocky0013/loxya-kiosk.git &&
+cd loxya-kiosk &&
+bash setup.sh check
 ```
 
-Pour personnaliser les écrans, [préparer les trois images](personnalisation.md) maintenant. Sans images dans `personal/` ou `local/`, le formulaire actuel reste en place.
+Le contrôle vérifie la version, l’architecture, le matériel, LightDM, la session Labwc, le formulaire et la présence d’un ancien kiosque. Il peut demander le mot de passe sudo pour lire LightDM. Il ne change aucun réglage. Si une version plus récente de l’OS est refusée, garder le poste en l’état et consulter [le diagnostic](maintenance.md). Ne pas installer sur le prototype XDG.
+
+Choisir maintenant [l’apparence](personnalisation.md). Pour des images locales, les copier avant la suite. Pour un dépôt privé, préparer les fichiers sur GitHub et garder la page des clés de déploiement ouverte. Pour le bureau standard, passer directement à la suite.
 
 ## 3. Configurer le kiosque
 
-Remplacer le domaine d’exemple par l’adresse HTTPS de l’instance, sans mot de passe, jeton ni lien de connexion temporaire.
+Depuis la racine du projet, lancer **sans sudo** :
 
 ```bash
-sudo bash install.sh 'https://materiel.example.org/'
-sudo adduser operateur
-sudo usermod -aG loxya operateur
-id operateur
+bash setup.sh
 ```
 
-Remplacer `operateur` par un nom distinct pour chaque personne. Pour un compte existant, omettre `adduser`. Garder le compte de maintenance hors du groupe. Les comptes Linux et Loxya restent indépendants.
+1. Saisir l’URL HTTPS permanente, par exemple `https://materiel.example.org/`. Ne pas inclure d’identifiants, de jeton ni de lien temporaire. L’URL est lisible par tous les comptes du terminal.
+2. Indiquer un ou plusieurs noms Linux séparés par des espaces, par exemple `alice bruno`. Garder l’administrateur hors du groupe `loxya`. Pour un compte existant, vérifier qu’il ne possède pas de démarrage personnel `~/.config/labwc/autostart` qui remplace celui du système.
+3. Activer WayVNC uniquement pour un accès distant sur un réseau de confiance. Choisir ensuite si le kit doit télécharger un thème privé. Répondre `o` pour oui ou appuyer sur Entrée pour non.
+4. Vérifier le résumé et confirmer. L’assistant installe Chromium, kanshi, swaybg, le client SSH et éventuellement WayVNC. Il ne lance aucune mise à niveau générale de l’OS.
+5. Si demandé, suivre [la procédure GitHub](personnalisation.md#depot-prive). Pour chaque nouveau compte, saisir le mot de passe Linux dans `adduser` et valider les champs facultatifs. Les comptes Loxya restent indépendants.
+6. Le kit configure le choix manuel des utilisateurs, vérifie la désactivation de la connexion automatique et installe le lanceur. Le redémarrage reste facultatif.
 
-## 4. Démarrer sur le choix des utilisateurs
+## 4. Valider le poste
 
-Sur le Wi-Fi, contrôler que la connexion peut s’établir sans session ouverte. Pour le profil actif sur wlan0, vérifier que les permissions sont vides et la connexion automatique activée.
+Avant de redémarrer, garder un accès de secours par clavier ou SSH. En Wi-Fi, vérifier que la connexion est disponible sans session ouverte. Les permissions du profil doivent être vides et la reconnexion automatique active.
 
 ```bash
 wifi=$(nmcli -g GENERAL.CONNECTION device show wlan0)
 nmcli -f connection.permissions,connection.autoconnect connection show "$wifi"
-```
-
-Sur le système testé, le mode B3 conserve le bureau et coupe les connexions automatiques graphique et console.
-
-```bash
-sudo raspi-config nonint do_boot_behaviour B3
-sudo lightdm --show-config
-systemctl cat getty@tty1.service | grep ExecStart
 systemctl is-enabled ssh
 ```
 
-Vérifier l’absence de compte dans `autologin-user` et de `--autologin` sur tty1. Si le poste est sans écran, configurer [VNC](maintenance.md) avant le redémarrage. Quand personne ne travaille sur le poste, lancer `sudo reboot`, puis faire la [recette](terrain.md).
-
-Références utiles : [kiosque Raspberry Pi](https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/) et [gestion des sessions Labwc](https://labwc.github.io/labwc.1.html).
+Si le redémarrage a été différé, utiliser `sudo reboot` après fermeture des sessions. Tester deux utilisateurs, la fermeture avec Alt + F4, le scanner et le retour au bureau du compte de maintenance. Voir la [recette sur site](terrain.md) et les [procédures de maintenance](maintenance.md).
