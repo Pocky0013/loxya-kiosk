@@ -20,8 +20,34 @@ if [[ ${1:-} == undo ]]; then
     done
     cp -a "$save/autostart" "$auto"
     if [[ -f $save/pi-greeter.conf ]]; then cp -a "$save/pi-greeter.conf" "$conf"; fi
-    mv "$save" "$save.restored-$(date +%s)"
+    mv "$save" "$save.restored-$(date +%s%N)"
     echo "Configuration restaurée. Comptes, dépendances et profils conservés."
+    exit 0
+fi
+images=
+for dir in personal local; do
+    [[ ! -L $dir ]] || fail "Lien symbolique refusé : $dir"
+    [[ -d $dir ]] || continue
+    if [[ $dir == personal && ! -e personal/login.png && ! -e personal/transition.png && ! -e personal/avatar.png ]]; then
+        continue
+    fi
+    images=$dir
+    break
+done
+copy_images(){
+    install -m644 "$images"/{login,transition,avatar}.png "$base/"
+}
+if [[ -n $images ]]; then
+    command -v swaybg >/dev/null || fail 'Installer swaybg'
+    for img in login transition avatar; do
+        [[ -f $images/$img.png && ! -L $images/$img.png ]] || fail "PNG absent ou lien : $images/$img.png"
+        [[ $(od -An -tx1 -N8 "$images/$img.png" | tr -d ' \n') == 89504e470d0a1a0a ]] || fail "PNG manquant ou incorrect : $img"
+    done
+fi
+if [[ ${1:-} == images ]]; then
+    [[ -n $images && -f $base/.managed && -f $save/pi-greeter.conf ]] || fail 'Images ou thème installé absents'
+    copy_images
+    echo "Images mises à jour depuis $images/"
     exit 0
 fi
 url=${1:-}
@@ -30,11 +56,7 @@ url=${1:-}
 ! compgen -G "/etc/xdg/autostart/*loxya*.desktop" >/dev/null || fail 'Ancienne installation détectée. Consulter docs/terrain.md'
 [[ ! -e $base/kiosk.sh || -f $base/.managed ]] || fail 'Script local existant'
 for tool in chromium labwc kanshi; do command -v "$tool" >/dev/null || fail "Manque $tool"; done
-if [[ -d local ]]; then
-    command -v swaybg >/dev/null || fail 'Installer swaybg'
-    for img in login transition avatar; do
-        [[ $(od -An -tx1 -N8 "local/$img.png" | tr -d ' \n') == 89504e470d0a1a0a ]] || fail "PNG manquant ou incorrect : $img"
-    done
+if [[ -n $images ]]; then
     for key in wallpaper gtk-theme-name default-user-image; do
         [[ $(grep -c "^$key=" "$conf") == 1 ]] || fail "Clé absente ou ambiguë : $key"
     done
@@ -45,11 +67,11 @@ cp -a "$auto" "$save/autostart"
 touch "$base/.managed"
 printf '%s\n' "$url" > "$base/url"
 install -m755 files/kiosk.sh "$base/kiosk.sh"
-if [[ -d local ]]; then
+if [[ -n $images ]]; then
     cp -a "$conf" "$save/pi-greeter.conf"
     install -d -m755 "$theme"
     install -m644 files/gtk.css "$theme/gtk.css"
-    install -m644 local/{login,transition,avatar}.png "$base/"
+    copy_images
     sed -e "s|^wallpaper=.*|wallpaper=$base/login.png|" \
         -e "s|^default-user-image=.*|default-user-image=$base/avatar.png|" \
         -e 's/^gtk-theme-name=.*/gtk-theme-name=LoxyaKiosk/' "$conf" > "$save/pi-greeter.conf.installed"

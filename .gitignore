@@ -5,3 +5,6 @@ local/
 *.bak
 *.img
 *.img.gz
+
+# Dépôt de personnalisation indépendant
+/personal/

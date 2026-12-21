@@ -16,10 +16,10 @@ Les comptes hors du groupe `loxya` gardent le bureau habituel. Le plein écran s
 ## Installer ou contribuer
 
 - [Installation sur un Pi neuf et création des comptes](docs/installation.md)
-- [Personnaliser la connexion et la transition](docs/personnalisation.md)
+- [Personnaliser les écrans avec des images locales ou un dépôt privé](docs/personnalisation.md)
 - [Retour d’expérience, matériel et tests sur site](docs/terrain.md)
 - [Maintenance, dépannage et retour arrière](docs/maintenance.md)
 
-Pour tester le code sur Linux avec Bash et les outils GNU, lancer `bash tests/check.sh` sans sudo. Le test utilise un répertoire temporaire et remplace les commandes graphiques par des simulations.
+Pour tester le code sur Linux avec Bash, Git et les outils GNU, lancer `bash tests/check.sh` sans sudo. Le test utilise un répertoire temporaire et remplace les commandes graphiques par des simulations.
 
 Pour signaler un problème, préciser le modèle du Pi, la version du système, le type d’affichage (HDMI ou VNC), les étapes et le résultat observé. Masquer les noms, adresses, identifiants et données de réservation avant d’ajouter une capture ou un journal.

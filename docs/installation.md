@@ -25,7 +25,7 @@ cd loxya-kiosk
 bash tests/check.sh
 ```
 
-Pour personnaliser les écrans, [préparer les trois images](personnalisation.md) maintenant. Sans dossier `local/`, le formulaire actuel reste en place.
+Pour personnaliser les écrans, [préparer les trois images](personnalisation.md) maintenant. Sans images dans `personal/` ou `local/`, le formulaire actuel reste en place.
 
 ## 3. Configurer le kiosque
 
