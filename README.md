@@ -58,3 +58,5 @@ Avec les boutons V6, le cadenas permet de changer d’utilisateur **en conservan
 Pour tester le code sur Linux avec Bash, Git, Python 3 et les outils GNU, lancer `bash tests/check.sh` sans sudo. Le test utilise un répertoire temporaire et remplace les commandes graphiques, le gestionnaire de services et les périphériques par des simulations. Il ne nécessite aucun matériel ni paquet GPIO.
 
 Pour signaler un problème, préciser le modèle du Pi, la version du système, le type d’affichage (HDMI ou VNC), les étapes et le résultat observé. Masquer les noms, adresses, identifiants et données de réservation avant d’ajouter une capture ou un journal.
+
+GitHub Actions exécute ces tests et vérifie la syntaxe des scripts Bash à chaque ouverture, mise à jour ou réouverture de pull request, au passage en revue et sur chaque envoi vers `main`. Pour relancer les tests manuellement, ouvrir [Actions → CI](https://github.com/Pocky0013/loxya-kiosk/actions/workflows/ci.yml) et choisir **Run workflow**. Les essais sur le Pi restent nécessaires pour valider LightDM, le réveil et le ruban.
