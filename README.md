@@ -18,6 +18,12 @@ bash setup.sh
 
 L’assistant vérifie la compatibilité avant l’installation. Il guide la création des comptes, configure le démarrage et propose WayVNC et la personnalisation des écrans. Pour vérifier le poste seul, lancer `bash setup.sh check` depuis le projet. [Guide complet depuis un SSD vierge](docs/installation.md).
 
+## Utiliser le terminal avec ou sans boîtier
+
+**L’installation standard fonctionne sans boutons, sans ruban et sans service GPIO.** Un clavier suffit pour quitter le kiosque avec Alt + F4.
+
+Sur un Pi 4B équipé, suivre le [guide du boîtier V6](docs/boitier.md) avant tout branchement. Après validation du kiosque, lancer `bash setup.sh hardware` pour choisir les deux touches capacitives, les cinq LED adressables ou les deux. L’arrêt réel et le suivi WayVNC sont des choix distincts, désactivés par défaut. Le service démarre automatiquement une fois installé.
+
 ## Pourquoi deux dépôts ?
 
 Le dépôt public suffit pour installer le kiosque. Il contient les scripts communs et la documentation. Chaque organisation peut mettre à jour le kit sans publier ses fichiers internes. Le second dépôt est facultatif et appartient à l’organisation qui utilise le terminal.
@@ -39,13 +45,16 @@ Le dépôt public suffit pour installer le kiosque. Il contient les scripts comm
 
 Les comptes hors du groupe `loxya` gardent le bureau habituel. Le plein écran simplifie l’utilisation mais ne verrouille pas le système. Ce projet s’adresse à une équipe de confiance.
 
+Avec les boutons V6, le cadenas permet de changer d’utilisateur **en conservant le travail en cours**. Alt + F4 reste la procédure de fin de session.
+
 ## Installer ou contribuer
 
 - [Installation sur un Pi neuf et création des comptes](docs/installation.md)
 - [Personnaliser les écrans avec des images locales ou un dépôt privé](docs/personnalisation.md)
+- [Boîtier V6, câblage, installation facultative, essais et retrait](docs/boitier.md)
 - [Retour d’expérience, matériel et tests sur site](docs/terrain.md)
 - [Maintenance, dépannage et retour arrière](docs/maintenance.md)
 
-Pour tester le code sur Linux avec Bash, Git et les outils GNU, lancer `bash tests/check.sh` sans sudo. Le test utilise un répertoire temporaire et remplace les commandes graphiques par des simulations.
+Pour tester le code sur Linux avec Bash, Git, Python 3 et les outils GNU, lancer `bash tests/check.sh` sans sudo. Le test utilise un répertoire temporaire et remplace les commandes graphiques, le gestionnaire de services et les périphériques par des simulations. Il ne nécessite aucun matériel ni paquet GPIO.
 
 Pour signaler un problème, préciser le modèle du Pi, la version du système, le type d’affichage (HDMI ou VNC), les étapes et le résultat observé. Masquer les noms, adresses, identifiants et données de réservation avant d’ajouter une capture ou un journal.

@@ -22,6 +22,12 @@ Sur le Pi testé, les deux fichiers indiquaient `NOOP-1`. Avec TigerVNC Viewer, 
 
 [Documentation Raspberry Pi sur les accès distants](https://www.raspberrypi.com/documentation/computers/remote-access.html)
 
+## Accessoires V6
+
+Le service facultatif se gère séparément. Contrôler le profil avec `systemctl cat loxya-v6` et les derniers événements avec `sudo journalctl -b -u loxya-v6 -u 'loxya-verrou-*' -n 60`. Après correction d’une erreur de configuration, lancer `sudo systemctl reset-failed loxya-v6` puis `sudo systemctl restart loxya-v6`. Son absence est normale sur un kiosque standard.
+
+Consulter [le guide matériel](boitier.md) pour les options, les conflits de broches, l’audio analogique et le suivi VNC. Pour désactiver WayVNC, retirer aussi le suivi dans le profil V6.
+
 ## Diagnostic
 
 | Symptôme | Contrôle |
@@ -36,6 +42,8 @@ Le lanceur effectue au maximum trois essais par session, séparés de trois seco
 
 ## Restaurer le bureau
 
+Si le module V6 est installé, exécuter d’abord `bash setup.sh hardware remove` depuis le dépôt. Cette opération laisse les comptes et les profils intacts.
+
 Depuis SSH, après fermeture des sessions concernées, lancer `sudo bash install.sh undo` dans le dépôt. La commande restaure le démarrage Labwc et, si personnalisé, le formulaire initial. Elle s’arrête en cas de modification concurrente. Comparer alors les fichiers avec les copies de `/var/lib/loxya-kiosk/original/` avant d’intervenir.
 
 Les comptes, profils, fichiers installés, dépendances, réglages VNC et choix de connexion manuelle restent en place. Après une mise à jour du système, refaire les essais de connexion.
@@ -47,6 +55,8 @@ Fermer les sessions kiosque. Depuis le dépôt public, vérifier ses éventuelle
 ```bash
 git pull --ff-only && bash setup.sh update
 ```
+
+La mise à jour du kiosque ne remplace pas les accessoires. Pour actualiser la V6, suivre [le retrait et la réinstallation du module](boitier.md#diagnostic-et-retrait).
 
 Cette commande remplace le lanceur Chromium et le démarrage Labwc. Elle conserve l’URL, les comptes, les profils, le thème et la sauvegarde initiale. Le script vérifie les fichiers gérés, sauvegarde la version précédente dans `/var/lib/loxya-kiosk/update.*` et tente de la rétablir en cas d’erreur de copie. Sur une ancienne installation sans copie de référence du lanceur, vérifier manuellement les adaptations avant la première mise à jour. Relire les notes de version si les dépendances ou le thème changent. Pour les PNG seuls, suivre [la mise à jour du thème](personnalisation.md#actualiser-un-thème-installé).
 

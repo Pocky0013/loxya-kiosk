@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash tests/setup.sh
+bash -n hardware/install.sh
+python3 -B tests/hardware.py
 bash -n install.sh
 bash -n files/kiosk.sh
 sh -n files/autostart
