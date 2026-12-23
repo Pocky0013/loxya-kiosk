@@ -1,4 +1,4 @@
-# Boutons et ruban lumineux V6 sur Raspberry Pi 4B
+# Boutons et ruban lumineux V6.1 sur Raspberry Pi 4B
 
 Le [kiosque standard](installation.md) fonctionne avec un clavier et une souris. **Sans boîtier, s’arrêter après `bash setup.sh`.** Aucun compte spécial, fil, pilote PWM ou service d’accessoires supplémentaire n’est nécessaire.
 
@@ -9,7 +9,7 @@ L’extension concerne le Pi 4B sous Raspberry Pi OS Trixie 64 bits avec LightDM
 | Profil | Fonctionnement | Ressources réservées |
 | --- | --- | --- |
 | Sans accessoires | Chromium en mode kiosque, fermeture de session par Alt + F4 | Aucune broche réservée par le kit |
-| Deux touches | Verrouillage, réveil matériel et arrêt facultatif | GPIO17 et GPIO3, sans I²C1 |
+| Deux touches | Fin de session, réveil matériel et arrêt facultatif | GPIO17 et GPIO3, sans I²C1 |
 | Ruban seul | Animation de démarrage et indication de l’état de la session | GPIO18, PWM0 et DMA 10 |
 | Ensemble complet | Deux touches, animations et progression de l’arrêt | Les trois GPIO ci-dessus |
 
@@ -80,7 +80,7 @@ bash setup.sh hardware
 3. Avec les boutons, choisir le suivi WayVNC si le serveur est déjà activé sur un réseau sûr. L’option ne modifie pas les règles d’accès du serveur.
 4. Choisir le ruban indépendamment des boutons. Relire les options et confirmer. Deux réponses négatives aux choix matériels quittent sans installation.
 
-L’assistant installe via APT les dépendances du profil. Les boutons utilisent gpiozero, lgpio, PyGObject et swaylock. Le suivi VNC ajoute wlr-randr. Le ruban utilise les outils de compilation et un environnement Python isolé avec accès aux paquets système. Pip y installe `rpi-ws281x==5.0.0`. Prévoir Internet à l’installation. Le dépôt privé et les fichiers du prototype ne sont jamais requis.
+L’assistant installe via APT les dépendances du profil. Les boutons utilisent gpiozero et lgpio. Le suivi VNC ajoute wlr-randr. Le ruban utilise les outils de compilation et un environnement Python isolé avec accès aux paquets système. Pip y installe `rpi-ws281x==5.0.0`. Prévoir Internet à l’installation. Le dépôt privé et les fichiers du prototype ne sont jamais requis.
 
 Le service système `loxya-v6.service` démarre immédiatement puis à chaque démarrage, avec reprise sur erreur. Son code et son environnement résident dans `/opt/loxya-kiosk/v6/`. Il fonctionne sans SSH. Vérifier les choix et consulter les journaux avec les commandes suivantes.
 
@@ -88,7 +88,7 @@ Le service système `loxya-v6.service` démarre immédiatement puis à chaque d�
 systemctl is-enabled loxya-v6
 systemctl status loxya-v6 --no-pager
 systemctl cat loxya-v6 --no-pager
-sudo journalctl -b -u loxya-v6 -u 'loxya-verrou-*' -n 60 --no-pager
+sudo journalctl -b -u loxya-v6 -n 60 --no-pager
 ```
 
 ## Adapter la lumière au diffuseur
@@ -106,18 +106,18 @@ L’intensité est un pourcentage du réglage du prototype, entre 10 et 200. À 
 
 - [ ] Relâcher les touches au moins une demi-seconde. Avec le ruban, observer trois vagues au lancement du service puis la respiration orange sur l’accueil.
 - [ ] Ouvrir une session. Vérifier le vert de confirmation puis une vague bleue aller-retour de quatre secondes entre des pauses de trente secondes.
-- [ ] Toucher et relâcher le cadenas. Vérifier le retour à LightDM puis la reprise du même Chromium avec une seule authentification Linux. Vérifier aussi qu’un autre compte ne retrouve pas ce bureau.
+- [ ] Ouvrir une session A et relever son identifiant avec `loginctl list-sessions`. Toucher et relâcher le cadenas. Vérifier LightDM, la disparition de cette session et le maintien de la connexion SSH. Réessayer sur l’accueil (sans effet). Ouvrir le compte B puis refaire le test. Contrôler aussi le bureau administrateur qui doit rester ouvert.
 - [ ] Maintenir Marche. La progression orange devient verte à 3 s. Relâcher avant 3 s pour annuler. À partir de 8 s, la barre devient rouge et le geste est annulé. Deux touches simultanées annulent la commande. Sans ruban, suivre le journal.
 - [ ] En simulation, relâcher dans le vert et vérifier le journal sans arrêt. Avec `--poweroff`, sauvegarder toutes les sessions, puis relâcher entre 3 s incluses et 8 s exclues. Le service éteint les LED et demande un arrêt propre.
 - [ ] Garder l’alimentation branchée. Une fois Linux complètement arrêté, toucher brièvement Marche. Le réveil repose sur GPIO3 et le firmware. Si le capteur n’est plus alimenté, le logiciel ne peut pas le réveiller. Vérifier le redémarrage du service sans SSH.
 
 ## Diagnostic et retrait
 
-Le verrou s’exécute avec l’identité du titulaire de la session Wayland locale. Le programme attend que swaylock confirme la protection avant de basculer vers LightDM. Seule la demande [Unlock de logind](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html) pour cette session commande la levée automatique du verrou. Un changement de console seul ne déclenche pas cette action. Si le cercle bleu reste visible, saisir le mot de passe Linux puis Entrée et consulter le journal du verrou. Ne pas supprimer cette protection pour contourner une double authentification.
+En V6.1, le cadenas appelle [loginctl terminate-session](https://manpages.debian.org/trixie/systemd/loginctl.1.en.html) sur la session Wayland active de seat0. Le service vérifie le groupe loxya, exclut le groupe sudo et contrôle la cible au relâchement. Les processus de la session sont arrêtés, y compris Chromium. Les saisies en cours peuvent être perdues. Aucun effacement de profil, aucune déconnexion côté serveur Loxya. Attendre le retour effectif à LightDM avant de quitter le terminal. En cas de doute, vérifier `loginctl list-sessions` depuis SSH.
 
 Si VNC reste gris, vérifier `systemctl status wayvnc wayvnc-control` et `sudo wayvncctl --socket=/run/wayvnc/wayvncctl.sock output-list`. Le suivi demande un rattachement au changement de session. Le changement temporaire d’échelle ne concerne que la sortie virtuelle unique NOOP-1 à échelle 1. Une reconnexion peut être nécessaire. Voir [la maintenance VNC](maintenance.md#écran-distant).
 
-Pour modifier le profil ou actualiser le module, relever les options avec `systemctl cat loxya-v6`, déverrouiller la session, retirer le service puis refaire la sélection depuis la version souhaitée du dépôt. Pour ne garder que le kiosque, exécuter seulement la première commande.
+Pour modifier le profil ou actualiser le module, relever les options avec `systemctl cat loxya-v6`, quitter le kiosque, retirer le service puis refaire la sélection depuis la version souhaitée du dépôt. Pour ne garder que le kiosque, exécuter seulement la première commande.
 
 ```bash
 bash setup.sh hardware remove

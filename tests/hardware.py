@@ -1,11 +1,9 @@
 """Tests hors matériel. Aucune commande système ni bibliothèque GPIO requise."""
 import contextlib
 import io
-import signal
 import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'hardware'))
@@ -77,36 +75,29 @@ class Tests(unittest.TestCase):
         self.assertEqual(v.barre(3)[1], [(0, 9, 0)]*5)
         self.assertEqual(v.barre(8)[1], [(10, 0, 0)]*5)
 
-    def test_lightdm(self):
-        for ready in [True, False]:
-            with patch.object(v, 'session', return_value=('4', 'user', 1002)), \
-                    patch.object(v, 'environnement', return_value=['XDG_RUNTIME_DIR=/run/user/1002',
-                                 'WAYLAND_DISPLAY=wayland-0', 'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1002/bus']), \
-                    patch.object(v, 'is_active', side_effect=[False, ready]), \
-                    patch.object(v, 'active', side_effect=['4', 'c2']), patch.object(v.time, 'sleep'), \
-                    patch.object(v.subprocess, 'run'), patch.object(v, 'cmd') as cmd:
-                if ready:
-                    v.verrouiller()
-                    self.assertEqual(cmd.call_args.args[-1], 'switch-to-greeter')
-                else:
-                    with self.assertRaises(RuntimeError):
-                        v.verrouiller()
-                    cmd.assert_not_called()
+    def test_logout(self):
+        target = ('4', 'user', 1002)
+        with patch.object(v, 'session', side_effect=[target, target, ('c2','greeter',104)]), \
+                patch.object(v, 'active', return_value='4'), patch.object(v.time, 'sleep'), \
+                patch.object(v, 'cmd', return_value='staff loxya') as cmd:
+            self.assertTrue(v.deconnecter(v.cible()))
+            self.assertEqual(cmd.call_args.args, ('loginctl', 'terminate-session', '4'))
 
-    def test_unlock(self):
-        bus, child = Mock(), Mock()
-        path = '/org/freedesktop/login1/session/_34'
-        bus.call_sync.return_value.unpack.side_effect = [(path,), (':1.44',)]
-        child.poll.return_value = None
-        with patch.dict(sys.modules, {'gi.repository': SimpleNamespace(Gio=Mock(), GLib=Mock())}):
-            v.listen_unlock(bus, '4', child)
-        callback = bus.signal_subscribe.call_args.args[6]
-        for sender, obj, method in [(':1.44', path, 'Lock'), (':1.44', path+'7', 'Unlock'),
-                                    (':1.45', path, 'Unlock')]:
-            callback(bus, sender, obj, v.LOGIN+'.Session', method, None, None)
-        child.send_signal.assert_not_called()
-        callback(bus, ':1.44', path, v.LOGIN+'.Session', 'Unlock', None, None)
-        child.send_signal.assert_called_once_with(signal.SIGUSR1)
+    def test_ignorer(self):
+        for session, groups in [(('c2','greeter',104),'loxya'), (('4','user',1002),'sudo loxya'),
+                                (('4','user',1002),'staff'), (('5','user',1003),'loxya')]:
+            with patch.object(v, 'session', return_value=session), patch.object(v,'cmd',return_value=groups) as cmd:
+                self.assertFalse(v.deconnecter(('4','user',1002)))
+                self.assertTrue(all(call.args[0]=='id' for call in cmd.call_args_list))
+        with patch.object(v,'cmd') as cmd:
+            self.assertFalse(v.deconnecter(None))
+            cmd.assert_not_called()
+
+    def test_ssh(self):
+        with patch.object(v,'active',return_value='2'), patch.object(v,'cmd',
+                return_value='Seat=seat0\nActive=yes\nRemote=yes\nType=tty\nUser=1000\nClass=user'):
+            with self.assertRaises(ValueError):
+                v.cible()
 
 
 if __name__ == '__main__':

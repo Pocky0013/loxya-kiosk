@@ -1,8 +1,10 @@
-# Installer un terminal sur un SSD vierge
+# Installer un terminal sur une microSD ou un SSD vierge
 
 Le projet fournit les scripts du kiosque. Raspberry Pi Imager fournit le système et APT télécharge les logiciels du kiosque depuis les dépôts de la distribution. Seule l’option ruban installe aussi un pilote via pip. Aucun fichier de la carte SD de test n’est nécessaire.
 
-## 1. Préparer le SSD
+## 1. Préparer le support
+
+Pour un essai sur microSD, sauvegarder les données puis choisir cette carte dans Imager et démarrer dessus. Ignorer le branchement USB du SSD. Choisir librement le login administrateur dans Imager. Le conserver hors du groupe `loxya`.
 
 1. Sur le Mac ou le PC, ouvrir [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Choisir le modèle de Raspberry et **Raspberry Pi OS avec bureau, Trixie 64 bits**. Vérifier la version proposée avant l’écriture. La variante Lite ne contient pas la session graphique requise.
 2. Identifier le SSD par sa capacité. **L’écriture efface le support sélectionné.** Personnaliser le nom du poste, par exemple `loxya-kiosk`, le clavier, le pays, le fuseau horaire et le Wi-Fi si nécessaire. Créer un administrateur, par exemple `maintenance`, et activer SSH. Privilégier une clé publique du poste de maintenance.

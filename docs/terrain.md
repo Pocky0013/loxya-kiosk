@@ -17,7 +17,7 @@ La version générique de ce dépôt appelle le lanceur depuis Labwc pour les co
 
 ## Essais du boîtier V6
 
-Sur la microSD, les deux touches TTP223 et les cinq WS2812B fonctionnent avec les broches du [guide V6](boitier.md). Le prototype a effectué un cycle arrêt et réveil avec le même capteur sur GPIO3. La bascule VNC a été testée sans écran avec la sortie virtuelle NOOP-1. La première recette de la V6 est encourageante. Le déverrouillage unique, la séparation entre comptes et le rendu HDMI restent à contrôler en conditions réelles sur le kit public.
+Sur la microSD, les deux touches TTP223 et les cinq WS2812B fonctionnent avec les broches du [guide V6](boitier.md). Le prototype a effectué un cycle arrêt et réveil avec le même capteur sur GPIO3. La bascule VNC a été testée sans écran avec la sortie virtuelle NOOP-1. La première recette de la V6 est encourageante. La déconnexion V6.1, la séparation entre comptes et le rendu HDMI restent à contrôler en conditions réelles sur le kit public.
 
 Le service est facultatif. Sur un poste sans boîtier, vérifier que les sessions s’ouvrent et se ferment au clavier sans unité loxya-v6. Sur un poste équipé, effectuer également [les essais des touches et des LED](boitier.md#essai-sur-le-poste).
 

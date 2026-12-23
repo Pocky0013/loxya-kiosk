@@ -2,7 +2,9 @@
 
 ## Ajouter ou retirer un collaborateur
 
-Créer un compte Linux individuel avec `sudo adduser operateur`, puis `sudo usermod -aG loxya operateur`. La nouvelle appartenance prend effet à la prochaine connexion. Contrôler avec `id operateur`.
+Depuis la copie du projet, le compte de maintenance lance `bash setup.sh add-user operateur`. Choisir un nouveau login et définir son mot de passe Linux dans le dialogue adduser. Les comptes existants sont refusés par cet assistant. Aucun redémarrage ni changement des autres postes. Le compte dans l’application Loxya reste indépendant.
+
+Alternative manuelle pour créer un compte Linux individuel avec `sudo adduser operateur`, puis `sudo usermod -aG loxya operateur`. La nouvelle appartenance prend effet à la prochaine connexion. Contrôler avec `id operateur`.
 
 La commande `sudo gpasswd -d operateur loxya` rend le bureau ordinaire à la prochaine session. Elle ne désactive pas le compte, ne supprime pas les cookies et ne révoque pas les accès Loxya. Traiter séparément ces points lors d’un départ.
 
@@ -24,7 +26,7 @@ Sur le Pi testé, les deux fichiers indiquaient `NOOP-1`. Avec TigerVNC Viewer, 
 
 ## Accessoires V6
 
-Le service facultatif se gère séparément. Contrôler le profil avec `systemctl cat loxya-v6` et les derniers événements avec `sudo journalctl -b -u loxya-v6 -u 'loxya-verrou-*' -n 60`. Après correction d’une erreur de configuration, lancer `sudo systemctl reset-failed loxya-v6` puis `sudo systemctl restart loxya-v6`. Son absence est normale sur un kiosque standard.
+Le service facultatif se gère séparément. Contrôler le profil avec `systemctl cat loxya-v6` et les derniers événements avec `sudo journalctl -b -u loxya-v6 -n 60`. Après correction d’une erreur de configuration, lancer `sudo systemctl reset-failed loxya-v6` puis `sudo systemctl restart loxya-v6`. Son absence est normale sur un kiosque standard.
 
 Consulter [le guide matériel](boitier.md) pour les options, les conflits de broches, l’audio analogique et le suivi VNC. Pour désactiver WayVNC, retirer aussi le suivi dans le profil V6.
 

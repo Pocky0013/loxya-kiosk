@@ -7,8 +7,8 @@ fail(){ echo "$*" >&2; exit 1; }
 PATH="$PATH:/usr/sbin:/sbin"
 mode=${1:-install}
 case "$mode" in
-    install|check|update|undo|hardware) ;;
-    *) fail 'Usage : bash setup.sh [check|install|update|undo|hardware]' ;;
+    install|check|update|undo|add-user|hardware) ;;
+    *) fail 'Usage : bash setup.sh [check|install|update|undo|add-user|hardware]' ;;
 esac
 ask(){
     local reply
@@ -53,13 +53,25 @@ else
     [[ -f $state/autostart && -f /opt/loxya-kiosk/.managed ]] || fail 'Installation gérée absente.'
 fi
 
+if [[ $mode == add-user ]]; then
+    [[ $# == 2 && $2 =~ ^[a-z][a-z0-9_-]{0,30}$ && $2 != root && $2 != "$(id -un)" ]] ||
+        fail 'Usage : bash setup.sh add-user nouveau_login'
+    if id "$2" >/dev/null 2>&1; then fail 'Ce compte existe déjà. Aucun changement.'; fi
+    ask "Créer le compte Linux $2 pour le kiosque ?" || exit 0
+    sudo adduser "$2"
+    sudo usermod -aG loxya "$2"
+    id -nG "$2" | grep -qw loxya || fail 'Groupe non appliqué.'
+    echo "Compte $2 prêt pour la prochaine connexion Linux."
+    exit 0
+fi
+
 if [[ $mode == hardware ]]; then
     shift
     (( $# == 0 )) || fail 'Usage : bash setup.sh hardware [remove]'
     grep -aq 'Raspberry Pi 4 Model B' /proc/device-tree/model || fail 'Accessoires V6 prévus pour le Pi 4B.'
     echo 'Voir docs/boitier.md. Garder les GPIO libres de tout autre usage.'
     options=()
-    if ask 'Installer les deux touches GPIO17 et GPIO3 (I²C1 désactivé) ?'; then
+    if ask 'Installer les deux touches (déconnexion immédiate du kiosque, marche/arrêt) GPIO17 et GPIO3 (I²C1 désactivé) ?'; then
         options+=(--buttons)
         if ask 'Autoriser l’arrêt réel au relâchement entre 3 et 8 secondes, même sur l’écran de connexion ?'; then
             options+=(--poweroff)
@@ -72,7 +84,7 @@ if [[ $mode == hardware ]]; then
         options+=(--led)
     fi
     (( ${#options[@]} )) || { echo 'Aucun accessoire sélectionné.'; exit 0; }
-    echo "Options du service V6 : ${options[*]}"
+    echo "Options du service V6.1 : ${options[*]}"
     ask 'Installer et démarrer le service des accessoires ?' || exit 0
     exec sudo bash hardware/install.sh "${options[@]}"
 fi

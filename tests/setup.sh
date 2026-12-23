@@ -26,7 +26,7 @@ cat > bin/sudo <<'MOCK'
 echo "$1" >> actions
 case "$1" in
     lightdm) printf 'A user-session=rpd-labwc\nB greeter-session=pi-greeter-labwc\n' ;;
-    adduser) touch operator ;;
+    adduser) touch operator "created-$2" ;;
     bash) shift; exec /bin/bash "$@" ;;
     apt-get|raspi-config|groupadd|usermod|reboot) echo "$*" >> calls ;;
     *) exit 1 ;;
@@ -39,6 +39,8 @@ case "$*" in
     -nG) echo sudo ;;
     -nG\ staff) echo loxya ;;
     staff) test -e operator ;;
+    second) test -e created-second ;;
+    -nG\ second) echo loxya ;;
     *) exit 1 ;;
 esac
 MOCK
@@ -62,6 +64,11 @@ grep -q 'nonint do_vnc 0' calls
 grep -q 'nonint do_boot_behaviour B3' calls
 ! grep -q reboot calls || exit 1
 test -f operator
+if bash setup.sh add-user admin <<< o; then exit 1; fi
+if bash setup.sh add-user staff <<< o; then exit 1; fi
+bash setup.sh add-user second <<< o
+test -f created-second
+grep -qx "usermod -aG loxya second" calls
 grep -qx https://example.org root/opt/loxya-kiosk/url
 # Le parcours standard ne doit jamais installer V6.
 if grep -Eq 'gpiozero|lgpio|swaylock|python3-venv|wlr-randr' calls; then exit 1; fi

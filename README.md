@@ -6,7 +6,7 @@ Un terminal partagé pour les équipes qui préparent et réceptionnent du maté
 
 ## Démarrage rapide
 
-Installer **Raspberry Pi OS Trixie 64 bits avec bureau** sur un SSD vierge avec Raspberry Pi Imager. Depuis le compte de maintenance du Pi connecté à Internet, lancer les commandes suivantes.
+Installer **Raspberry Pi OS Trixie 64 bits avec bureau** sur une microSD ou un SSD vierge avec Raspberry Pi Imager. Depuis le compte de maintenance du Pi connecté à Internet, lancer les commandes suivantes.
 
 ```bash
 sudo apt-get update &&
@@ -45,7 +45,9 @@ Le dépôt public suffit pour installer le kiosque. Il contient les scripts comm
 
 Les comptes hors du groupe `loxya` gardent le bureau habituel. Le plein écran simplifie l’utilisation mais ne verrouille pas le système. Ce projet s’adresse à une équipe de confiance.
 
-Avec les boutons V6, le cadenas permet de changer d’utilisateur **en conservant le travail en cours**. Alt + F4 reste la procédure de fin de session.
+Avec les boutons V6.1, le cadenas **ferme la session locale du kiosque** au relâchement. Terminer les saisies avant de le toucher. Attendre le retour à LightDM. La déconnexion Linux conserve le profil sur disque et ne révoque pas les cookies Loxya.
+
+Depuis le compte de maintenance choisi dans Imager, lancer `bash setup.sh add-user operateur` pour ajouter un collaborateur Linux. Remplacer `operateur` par son identifiant. Les accès à Loxya se gèrent séparément.
 
 ## Installer ou contribuer
 
