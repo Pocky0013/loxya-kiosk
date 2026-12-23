@@ -26,9 +26,9 @@ cat > bin/sudo <<'MOCK'
 echo "$1" >> actions
 case "$1" in
     lightdm) printf 'A user-session=rpd-labwc\nB greeter-session=pi-greeter-labwc\n' ;;
-    adduser) touch operator "created-$2" ;;
+    adduser) touch operator "created-${!#}" ;;
     bash) shift; exec /bin/bash "$@" ;;
-    apt-get|raspi-config|groupadd|usermod|reboot) echo "$*" >> calls ;;
+    passwd|apt-get|raspi-config|groupadd|usermod|reboot) echo "$*" >> calls ;;
     *) exit 1 ;;
 esac
 MOCK
@@ -166,3 +166,21 @@ if grep -rE 'example.org|github.com|staff' home/.local/state; then exit 1; fi
 bash setup.sh undo <<< o
 sha256sum -c before
 echo 'Assistant OK'
+rm operator
+mv personal keep-theme
+: > calls
+bash setup.sh quick <<< $'https://example.org\nstaff\no\nn'
+test -f home/.local/share/applications/loxya-users.desktop
+cmp files/users.py root/opt/loxya-kiosk/users.py
+grep -qx 'passwd staff' calls
+grep -q 'usermod -aG loxya staff' calls
+if grep -Eq 'wayvnc|gpiozero|lgpio' calls; then exit 1; fi
+mkdir local
+cp source/*.png local/
+bash setup.sh customize <<< $'o\nn\nn\nn'
+cmp local/login.png root/opt/loxya-kiosk/login.png
+grep -q LoxyaKiosk root/etc/lightdm/pi-greeter.conf
+bash setup.sh undo <<< o
+test ! -f home/.local/share/applications/loxya-users.desktop
+sha256sum -c before
+echo 'Installation rapide OK'

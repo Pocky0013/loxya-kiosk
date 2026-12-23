@@ -11,6 +11,12 @@ Pour un essai sur microSD, sauvegarder les données puis choisir cette carte dan
 3. Après vérification de l’écriture, éjecter le SSD. Pi éteint, retirer la carte SD et brancher le SSD sur un port USB 3. Démarrer avec une alimentation adaptée. Sur les premiers Pi 4, contrôler le [démarrage USB et le bootloader](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#usb-mass-storage-boot) en cas d’échec.
 4. Depuis le Mac, lancer `ssh maintenance@loxya-kiosk.local` en adaptant les noms. Si nécessaire, utiliser l’adresse IP du Pi. Les commandes suivantes s’exécutent **sur le Pi**, depuis le compte de maintenance.
 
+## Installation rapide ou avancée
+
+Le [démarrage rapide](../README.md#démarrage-rapide) installe un seul compte depuis SSH. Dans une copie Git existante, utiliser `bash setup.sh quick`. La procédure avancée ci-dessous est une alternative à cette installation, utile pour créer plusieurs comptes en une fois.
+
+Une fois installé, le compte de maintenance peut lancer `bash ~/loxya-kiosk/setup.sh customize`. Choisir séparément les images (dépôt privé ou fichiers dans `~/loxya-kiosk/local/`), WayVNC et le matériel. Lire les [prérequis GPIO et audio](boitier.md) avant le branchement. Les écrans personnalisés s’appliquent à la prochaine ouverture. Pour changer un profil matériel déjà installé, suivre la procédure de retrait du module.
+
 ## 2. Récupérer le kit public
 
 ```bash

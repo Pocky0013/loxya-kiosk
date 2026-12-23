@@ -2,9 +2,11 @@
 
 ## Ajouter ou retirer un collaborateur
 
+Ouvrir la session graphique du compte ayant installé le kit. Dans le menu des applications, choisir **Utilisateurs Loxya**. Renseigner le nouvel identifiant et deux fois son mot de passe Linux (8 caractères minimum, sans deux-points), puis choisir **Créer le compte**. Autoriser l’action dans la fenêtre système de PolicyKit. Seuls les nouveaux comptes sont acceptés. En cas d’échec partiel, vérifier le compte et son appartenance au groupe avant de définir son mot de passe. Aucun mot de passe n’est enregistré par le kit. L’outil ne gère ni suppression ni attribution des droits dans l’application web.
+
 Depuis la copie du projet, le compte de maintenance lance `bash setup.sh add-user operateur`. Choisir un nouveau login et définir son mot de passe Linux dans le dialogue adduser. Les comptes existants sont refusés par cet assistant. Aucun redémarrage ni changement des autres postes. Le compte dans l’application Loxya reste indépendant.
 
-Alternative manuelle pour créer un compte Linux individuel avec `sudo adduser operateur`, puis `sudo usermod -aG loxya operateur`. La nouvelle appartenance prend effet à la prochaine connexion. Contrôler avec `id operateur`.
+Créer manuellement un compte Linux individuel avec `sudo adduser operateur`, puis `sudo usermod -aG loxya operateur`. La nouvelle appartenance prend effet à la prochaine connexion. Contrôler avec `id operateur`.
 
 La commande `sudo gpasswd -d operateur loxya` rend le bureau ordinaire à la prochaine session. Elle ne désactive pas le compte, ne supprime pas les cookies et ne révoque pas les accès Loxya. Traiter séparément ces points lors d’un départ.
 
