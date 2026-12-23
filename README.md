@@ -6,17 +6,23 @@ Un terminal partagé pour les équipes qui préparent et réceptionnent du maté
 
 ## Démarrage rapide
 
-Installer **Raspberry Pi OS Trixie 64 bits avec bureau** sur un SSD vierge avec Raspberry Pi Imager. Depuis le compte de maintenance du Pi connecté à Internet, lancer les commandes suivantes.
+Avec Raspberry Pi Imager, choisir **Raspberry Pi OS Trixie 64 bits avec bureau**, créer son compte de maintenance et configurer le réseau et SSH. Sur un support neuf, se connecter depuis son ordinateur en adaptant les deux noms.
 
 ```bash
-sudo apt-get update &&
-sudo apt-get install -y git &&
-git clone https://github.com/Pocky0013/loxya-kiosk.git &&
-cd loxya-kiosk &&
-bash setup.sh
+ssh maintenance@loxya-kiosk.local
 ```
 
-L’assistant vérifie la compatibilité avant l’installation. Il guide la création des comptes, configure le démarrage et propose WayVNC et la personnalisation des écrans. Pour vérifier le poste seul, lancer `bash setup.sh check` depuis le projet. [Guide complet depuis un SSD vierge](docs/installation.md).
+Sur le Pi, lancer cette ligne depuis le compte de maintenance.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Pocky0013/loxya-kiosk/main/start.sh -o ~/loxya-start.sh && bash ~/loxya-start.sh
+```
+
+Cette commande vise la version publiée sur main. Pour essayer une branche avant fusion, remplacer main dans le lien par le nom de la branche et passer ce même nom après `bash ~/loxya-start.sh`.
+
+L’[installateur](start.sh) récupère le kit Git et lance l’assistant. Indiquer l’URL HTTPS de Loxya et le premier identifiant Linux (par exemple `operateur`, distinct de l’administrateur et du groupe `loxya`). Confirmer, définir le mot de passe puis accepter le redémarrage. Choisir le compte créé dans LightDM pour ouvrir Loxya. L’accès au site peut demander une identification séparée.
+
+**Ajouter un collaborateur** depuis le bureau de maintenance en ouvrant **Utilisateurs Loxya** dans le menu des applications. **Personnaliser** plus tard les images, WayVNC ou le boîtier avec `bash ~/loxya-kiosk/setup.sh customize`. Aucun accès GitHub privé requis pour le parcours standard. [Installation détaillée et options](docs/installation.md).
 
 ## Utiliser le terminal avec ou sans boîtier
 
@@ -45,7 +51,9 @@ Le dépôt public suffit pour installer le kiosque. Il contient les scripts comm
 
 Les comptes hors du groupe `loxya` gardent le bureau habituel. Le plein écran simplifie l’utilisation mais ne verrouille pas le système. Ce projet s’adresse à une équipe de confiance.
 
-Avec les boutons V6, le cadenas permet de changer d’utilisateur **en conservant le travail en cours**. Alt + F4 reste la procédure de fin de session.
+Avec les boutons V6.1, le cadenas **ferme la session locale du kiosque** au relâchement. Terminer les saisies avant de le toucher. Attendre le retour à LightDM. La déconnexion Linux conserve le profil sur disque et ne révoque pas les cookies Loxya.
+
+Depuis le compte de maintenance choisi dans Imager, lancer `bash setup.sh add-user operateur` pour ajouter un collaborateur Linux. Remplacer `operateur` par son identifiant. Les accès à Loxya se gèrent séparément.
 
 ## Installer ou contribuer
 

@@ -73,9 +73,27 @@ if [[ -n $images ]]; then
         [[ $(od -An -tx1 -N8 "$images/$img.png" | tr -d ' \n') == 89504e470d0a1a0a ]] || fail "PNG manquant ou incorrect : $img"
     done
 fi
-if [[ ${1:-} == images ]]; then
-    [[ -n $images && -f $base/.managed && -f $save/pi-greeter.conf ]] || fail 'Images ou thème installé absents'
+activate_theme(){
+    cp -a "$conf" "$save/greeter.tmp"
+    mv "$save/greeter.tmp" "$save/pi-greeter.conf"
+    install -d -m755 "$theme"
+    install -m644 files/gtk.css "$theme/gtk.css"
     copy_images
+    sed -e "s|^wallpaper=.*|wallpaper=$base/login.png|" \
+        -e "s|^default-user-image=.*|default-user-image=$base/avatar.png|" \
+        -e 's/^gtk-theme-name=.*/gtk-theme-name=LoxyaKiosk/' "$conf" > "$save/pi-greeter.conf.installed"
+    install -m644 "$save/pi-greeter.conf.installed" "$conf"
+}
+if [[ ${1:-} == images ]]; then
+    [[ -n $images && -f $base/.managed && -f $save/autostart ]] || fail 'Images ou installation absentes'
+    if [[ -f $save/pi-greeter.conf ]]; then
+        copy_images
+    else
+        for key in wallpaper gtk-theme-name default-user-image; do
+            [[ $(grep -c "^$key=" "$conf") == 1 ]] || fail "Clé absente ou ambiguë : $key"
+        done
+        activate_theme
+    fi
     echo "Images mises à jour depuis $images/"
     exit 0
 fi
@@ -103,16 +121,9 @@ touch "$base/.managed"
 install -m755 files/kiosk.sh "$save/kiosk.sh.installed"
 printf '%s\n' "$url" > "$base/url"
 install -m755 files/kiosk.sh "$base/kiosk.sh"
+install -m644 files/users.py "$base/users.py"
 if [[ -n $images ]]; then
-    cp -a "$conf" "$save/greeter.tmp"
-    mv "$save/greeter.tmp" "$save/pi-greeter.conf"
-    install -d -m755 "$theme"
-    install -m644 files/gtk.css "$theme/gtk.css"
-    copy_images
-    sed -e "s|^wallpaper=.*|wallpaper=$base/login.png|" \
-        -e "s|^default-user-image=.*|default-user-image=$base/avatar.png|" \
-        -e 's/^gtk-theme-name=.*/gtk-theme-name=LoxyaKiosk/' "$conf" > "$save/pi-greeter.conf.installed"
-    install -m644 "$save/pi-greeter.conf.installed" "$conf"
+    activate_theme
 fi
 install -m755 files/autostart "$save/autostart.installed"
 install -m755 files/autostart "$auto"

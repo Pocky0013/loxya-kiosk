@@ -7,20 +7,13 @@ import os
 from pathlib import Path
 import pwd
 import re
-import select
 import signal
-import socket
 import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 
-SCRIPT = Path(__file__).resolve()
-PYTHON = '/usr/bin/python3'
-LOGIN = 'org.freedesktop.login1'
-BASE = '/org/freedesktop/login1'
-LIGHTDM = '/org/freedesktop/DisplayManager/Seat0'
 DUREE = 4.0
 
 
@@ -102,99 +95,46 @@ def environnement(uid):
     ]
 
 
-def lock_unit(sid):
-    if not re.fullmatch('[A-Za-z0-9]+', sid):
-        raise ValueError("Identifiant de session invalide")
-    return f'loxya-verrou-{sid}.service'
-
-
-def listen_unlock(bus, sid, child):
-    """Le bus authentifie l'émetteur. Accepter uniquement Unlock sur l'objet de cette session."""
-    from gi.repository import Gio, GLib
-    path, = bus.call_sync(LOGIN, BASE, LOGIN+'.Manager', 'GetSession',
-                          GLib.Variant('(s)', (sid,)), GLib.VariantType.new('(o)'),
-                          Gio.DBusCallFlags.NONE, 3000, None).unpack()
-    owner, = bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
-                           'org.freedesktop.DBus', 'GetNameOwner', GLib.Variant('(s)', (LOGIN,)),
-                           GLib.VariantType.new('(s)'), Gio.DBusCallFlags.NONE, 3000, None).unpack()
-
-    def unlock(connection, sender, obj, interface, member, parameters, data):
-        if sender != owner or interface != LOGIN+'.Session':
-            return
-        if obj != path or member != 'Unlock' or child.poll() is not None:
-            return
-        log('Demande Unlock de logind pour la session', sid)
-        child.send_signal(signal.SIGUSR1)
-    return bus.signal_subscribe(owner, LOGIN+'.Session', 'Unlock', path, None,
-                                Gio.DBusSignalFlags.NONE, unlock, None)
-
-
-def guard(sid):
-    # Instance indépendante et non privilégiée, y compris si le service GPIO redémarre.
-    from gi.repository import Gio, GLib
-    if not os.geteuid() or session() != (sid, 'user', os.geteuid()):
-        raise RuntimeError('Session locale modifiée')
-    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
-    notify = os.environ.pop('NOTIFY_SOCKET')
-    if notify.startswith('@'):
-        notify = chr(0)+notify[1:]
-    args = ['/usr/bin/swaylock', '--config', '/dev/null', '--ready-fd', '1',
-          '--color', '0B1628', '--indicator-idle-visible', '--ring-color', '008CFF']
-    child = subprocess.Popen(args, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
-    with child.stdout as pipe:
-        if not select.select([pipe], [], [], 7)[0] or pipe.read(1) != b'\n':
-            raise RuntimeError('Verrou non confirmé')
-    subscription = listen_unlock(bus, sid, child)
-    log('Protection active pour la session', sid)
-    loop = GLib.MainLoop()
-
-    def check():
-        if child.poll() is None:
-            return True
-        loop.quit()
-        return False
-    GLib.timeout_add(150, check)
-    if child.poll() is None:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as c:
-            c.sendto(b'READY=1', notify)
-        loop.run()
-    bus.signal_unsubscribe(subscription)
-    return child.wait()
-
-
 def is_active(unit):
     return subprocess.run(['systemctl', 'is-active', '--quiet', unit], timeout=4).returncode == 0
 
 
-def verrouiller():
+def cible():
     sid, classe, uid = session()
-    if classe == 'greeter':
-        return
-    unit = lock_unit(sid)
-    if not is_active(unit):
-        env = environnement(uid)
-        # Type=notify attend READY=1 envoyé seulement après le verrouillage Wayland.
-        subprocess.run(['systemd-run', '--quiet', '--collect', '--service-type=notify',
-                        '--unit='+unit, '--uid='+str(uid), '--property=TimeoutStartSec=12s',
-                        '--property=TimeoutStopSec=4s', '--expand-environment=no',
-                        *['--setenv='+v for v in env], PYTHON, '-I', str(SCRIPT), 'guard', sid],
-                       check=True, timeout=16)
-    if active() != sid or not is_active(unit):
-        raise RuntimeError('Session modifiée ou verrou non confirmé')
-    log('Verrou confirmé', sid, '• demande LightDM')
-    cmd('env', 'XDG_SEAT_PATH='+LIGHTDM, 'dm-tool', 'switch-to-greeter')
-    for _ in range(24):
-        time.sleep(.25)
-        if active() != sid:
-            return
-    raise RuntimeError('Accueil non confirmé. Déverrouiller sur le fond bleu.')
-
-
-def status():
-    sid, classe, uid = session()
-    if classe == 'user' and is_active(lock_unit(sid)):
-        classe = 'greeter'
+    if classe != 'user':
+        return None
+    if not re.fullmatch('[a-zA-Z0-9]+', sid):
+        raise ValueError('Session invalide')
+    groupes = cmd('id', '-nG', '--', str(uid)).split()
+    if 'loxya' not in groupes or 'sudo' in groupes:
+        return None
     return sid, classe, uid
+
+
+def deconnecter(initiale):
+    # Lier le geste à la session visée, y compris lors d'une bascule rapide.
+    if initiale is None or cible() != initiale:
+        log('Cadenas ignoré • accueil, compte hors kiosque ou session modifiée')
+        return False
+    sid = initiale[0]
+    if active() != sid:
+        return False
+    cmd('loginctl', 'terminate-session', sid)
+    log('Déconnexion demandée • session', sid)
+    for _ in range(60):
+        time.sleep(.25)
+        try:
+            courant, classe, _ = session()
+        except (ValueError, KeyError, subprocess.CalledProcessError):
+            continue
+        if courant != sid:
+            log('Session active après déconnexion', courant, classe)
+            return True
+    raise RuntimeError('Retour à LightDM non confirmé. Vérifier le poste.')
+
+
+def relacher(capture):
+    return deconnecter(capture.result())
 
 
 def suivre_vnc(stop):
@@ -298,12 +238,13 @@ def boucle(a, b, afficher, arret):
     etat = None
     depart = origine = time.monotonic()
     confirmation = erreur = prochain = 0
-    verification = demande = None
+    verification = demande = capture = None
+    animation = -DUREE
     with ThreadPoolExecutor(max_workers=2) as pool:
         while True:
             t = time.monotonic()
             if afficher and verification is None and t >= prochain:
-                verification = pool.submit(status)
+                verification = pool.submit(session)
                 prochain = t+1
             if verification is not None and verification.done():
                 try:
@@ -321,7 +262,8 @@ def boucle(a, b, afficher, arret):
                     log('État', etat)
             if demande is not None and demande.done():
                 try:
-                    demande.result()
+                    if demande.result():
+                        animation = t
                 except Exception as exc:
                     log('Cadenas', exc)
                     erreur = t+2
@@ -329,13 +271,17 @@ def boucle(a, b, afficher, arret):
                 prochain = 0
             x, y = (a.is_pressed, b.is_pressed) if a is not None else (False, False)
             action = actions.lire(t, x, y)
-            if action == 'lock' and demande is None:
-                demande = pool.submit(verrouiller)
+            if actions.cadenas and capture is None and demande is None:
+                capture = pool.submit(cible)
+            if action == 'lock' and capture is not None and demande is None:
+                demande = pool.submit(relacher, capture)
+            if not actions.cadenas:
+                capture = None
             elif action == 'off':
                 if arret and demande is None:
                     log('Arrêt confirmé au relâchement')
                     return True
-                log('Arrêt simulé ou verrouillage en cours')
+                log('Arrêt simulé ou déconnexion en cours')
             if not afficher:
                 time.sleep(.02)
                 continue
@@ -350,6 +296,8 @@ def boucle(a, b, afficher, arret):
                 leds = [(9, 0, 0)]*5
             elif demande is not None or x:
                 leds = [(8, 3, 0)]*5
+            elif t-animation < DUREE and etat != "user":
+                leds = vague(t-animation)
             else:
                 if t-depart < 3*DUREE and origine == depart:
                     leds = vague((t-depart)%DUREE)
@@ -413,7 +361,7 @@ def run(args):
             stack.callback(stop.set)
             threading.Thread(target=suivre_vnc, args=(stop,)).start()
             log('Suivi VNC intégré')
-        log('V6 • boutons', args.buttons, '• ruban', args.led, '• arrêt réel', args.poweroff)
+        log('V6.1 • boutons', args.buttons, '• ruban', args.led, '• arrêt réel', args.poweroff)
         off = boucle(a, b, afficher, args.poweroff)
     if off:
         subprocess.run(['systemctl', '--no-block', 'poweroff'], check=True)
@@ -421,16 +369,11 @@ def run(args):
 
 def options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['run', 'guard', 'check'])
-    parser.add_argument('sid', nargs='?')
+    parser.add_argument('mode', choices=['run', 'check'])
     for flag in ('buttons', 'led', 'poweroff', 'vnc'):
         parser.add_argument('--'+flag, action='store_true')
     args = parser.parse_args(argv)
-    if args.mode == 'guard':
-        if not args.sid:
-            parser.error('Identifiant de session requis')
-        lock_unit(args.sid)
-    elif args.sid or not (args.buttons or args.led):
+    if not (args.buttons or args.led):
         parser.error('Choisir --buttons et/ou --led')
     elif (args.poweroff or args.vnc) and not args.buttons:
         parser.error('Arrêt et suivi VNC réservés au profil avec boutons')
@@ -443,8 +386,6 @@ def quitter(*_):
 
 if __name__ == '__main__':
     args = options()
-    if args.mode == 'guard':
-        raise SystemExit(guard(args.sid))
     if args.mode == 'check':
         check_board(args)
         raise SystemExit(0)

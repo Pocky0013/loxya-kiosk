@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Utilisateurs Loxya
+Comment=Ajouter un collaborateur au terminal
+Exec=/usr/bin/python3 -I /opt/loxya-kiosk/users.py
+Icon=system-users
+Terminal=false
+Categories=System;

@@ -6,6 +6,8 @@
 | `personal/avatar.png` | Icône de compte par défaut | 256 × 256, PNG transparent avec marge |
 | `personal/transition.png` | Fond derrière Chromium pendant son démarrage | 1920 × 1080, logo centré et texte court |
 
+Après une installation rapide, lancer `bash ~/loxya-kiosk/setup.sh customize` depuis le compte de maintenance. Pour un thème local, déposer préalablement les trois images dans `~/loxya-kiosk/local/`. Une copie privée dans `personal/` reste prioritaire.
+
 ## Trois façons de préparer le terminal
 
 **Apparence du système.** Sur une copie neuve du projet, lancer `bash setup.sh` et répondre non à la question sur le dépôt privé. Aucun compte GitHub n’est nécessaire.
