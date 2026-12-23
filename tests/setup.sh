@@ -5,7 +5,9 @@ cd "$(dirname "$0")/.."
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 cp -r files personal.sh "$t/"
-for script in setup.sh install.sh; do
+mkdir "$t/hardware"
+cp hardware/loxya_v6.py "$t/hardware/"
+for script in setup.sh install.sh hardware/install.sh; do
     sed -E "s#/(etc|opt|var/lib|usr/share|proc)/#$t/root/\\1/#g;s/EUID == 0/EUID >= 0/" "$script" > "$t/$script"
 done
 cd "$t"
@@ -61,6 +63,64 @@ grep -q 'nonint do_boot_behaviour B3' calls
 ! grep -q reboot calls || exit 1
 test -f operator
 grep -qx https://example.org root/opt/loxya-kiosk/url
+# Le parcours standard ne doit jamais installer V6.
+if grep -Eq 'gpiozero|lgpio|swaylock|python3-venv|wlr-randr' calls; then exit 1; fi
+[[ ! -e root/opt/loxya-kiosk/v6 ]]
+echo 'Raspberry Pi 4 Model B' > root/proc/device-tree/model
+# Simulations locales, y compris APT, le service et le venv du ruban.
+mkdir -p root/etc/systemd/system
+cat > bin/systemctl <<'MOCK'
+#!/bin/bash
+echo "$*" >> system-actions
+case "$1" in
+    get-default) echo graphical.target ;;
+    cat) exit 1 ;;
+    is-active) [[ -z ${FAILED:-} ]] ;;
+esac
+MOCK
+cat > bin/python3 <<'MOCK'
+#!/bin/bash
+echo "$*" >> "$HOME/python-actions"
+if [[ $1 == -m && $2 == venv ]]; then
+    mkdir -p "$4/bin"
+    cp "$0" "$4/bin/python"
+fi
+exit 0
+MOCK
+echo 'echo "$*" >> "$HOME/apt-actions"' > bin/apt-get
+chmod +x bin/{python3,systemctl,apt-get}
+for tool in sleep dm-tool systemd-run loginctl swaylock; do ln -sf /bin/true "bin/$tool"; done
+unit=root/etc/systemd/system/loxya-v6.service
+module=root/opt/loxya-kiosk/v6
+bash setup.sh hardware <<< $'n\nn'
+bash setup.sh hardware <<< $'n\no\nn'
+[[ ! -e $unit && ! -e home/apt-actions ]]
+bash setup.sh hardware <<< $'o\nn\nn\nn\no'
+grep -q 'run --buttons$' "$unit"
+grep -q python3-gpiozero home/apt-actions
+if grep -Eq 'python3-venv|build-essential' home/apt-actions; then exit 1; fi
+if bash setup.sh undo <<< o; then exit 1; fi
+if bash setup.sh hardware <<< $'n\no\no'; then exit 1; fi
+echo '# local' >> "$unit"
+if bash setup.sh hardware remove <<< o; then exit 1; fi
+cp "$module/unit" "$unit"
+bash setup.sh hardware remove <<< o
+[[ ! -e $unit && ! -e $module ]]
+: > home/apt-actions
+bash setup.sh hardware <<< $'n\no\no'
+grep -q 'run --led$' "$unit"
+grep -q 'rpi-ws281x==5.0.0' home/python-actions
+if grep -Eq 'gpiozero|lgpio|swaylock' home/apt-actions; then exit 1; fi
+bash setup.sh hardware remove <<< o
+if FAILED=1 bash setup.sh hardware <<< $'o\no\no\no\no'; then exit 1; fi
+[[ ! -e $unit && ! -e $module ]]
+bash setup.sh hardware <<< $'o\no\no\no\no'
+grep -q 'run --buttons --poweroff --vnc --led$' "$unit"
+grep -q 'enable --now loxya-v6.service' hardware/system-actions
+bash setup.sh hardware remove <<< o
+[[ -f root/opt/loxya-kiosk/kiosk.sh ]]
+rm -f bin/{python3,apt-get}
+echo 'echo graphical.target' > bin/systemctl
 echo '# revision' >> files/kiosk.sh
 cp root/opt/loxya-kiosk/kiosk.sh previous
 cat > bin/install <<'MOCK'

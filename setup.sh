@@ -7,8 +7,8 @@ fail(){ echo "$*" >&2; exit 1; }
 PATH="$PATH:/usr/sbin:/sbin"
 mode=${1:-install}
 case "$mode" in
-    install|check|update|undo) ;;
-    *) fail 'Usage : bash setup.sh [check|install|update|undo]' ;;
+    install|check|update|undo|hardware) ;;
+    *) fail 'Usage : bash setup.sh [check|install|update|undo|hardware]' ;;
 esac
 ask(){
     local reply
@@ -16,6 +16,10 @@ ask(){
     [[ $reply == [oO] || $reply == oui ]]
 }
 state=/var/lib/loxya-kiosk/original
+if [[ $mode == hardware && ${2:-} == remove && $# == 2 ]]; then
+    ask 'Retirer uniquement le service des accessoires V6 ?' || exit 0
+    exec sudo bash hardware/install.sh remove
+fi
 if [[ $mode == undo ]]; then
     ask 'Restaurer le bureau et le formulaire d’origine ?' || exit 0
     exec sudo bash install.sh undo
@@ -47,6 +51,30 @@ if [[ $mode == install ]]; then
     [[ ! -e $state ]] || fail 'Installation existante. Utiliser update ou undo.'
 else
     [[ -f $state/autostart && -f /opt/loxya-kiosk/.managed ]] || fail 'Installation gérée absente.'
+fi
+
+if [[ $mode == hardware ]]; then
+    shift
+    (( $# == 0 )) || fail 'Usage : bash setup.sh hardware [remove]'
+    grep -aq 'Raspberry Pi 4 Model B' /proc/device-tree/model || fail 'Accessoires V6 prévus pour le Pi 4B.'
+    echo 'Voir docs/boitier.md. Garder les GPIO libres de tout autre usage.'
+    options=()
+    if ask 'Installer les deux touches GPIO17 et GPIO3 (I²C1 désactivé) ?'; then
+        options+=(--buttons)
+        if ask 'Autoriser l’arrêt réel au relâchement entre 3 et 8 secondes, même sur l’écran de connexion ?'; then
+            options+=(--poweroff)
+        fi
+        if ask 'Suivre les changements de session sur un serveur WayVNC déjà activé ?'; then
+            options+=(--vnc)
+        fi
+    fi
+    if ask 'Installer les cinq LED sur GPIO18 (PWM disponible, son analogique désactivé) ?'; then
+        options+=(--led)
+    fi
+    (( ${#options[@]} )) || { echo 'Aucun accessoire sélectionné.'; exit 0; }
+    echo "Options du service V6 : ${options[*]}"
+    ask 'Installer et démarrer le service des accessoires ?' || exit 0
+    exec sudo bash hardware/install.sh "${options[@]}"
 fi
 
 umask 077
@@ -145,4 +173,5 @@ sudo bash install.sh "$url"
 cmp files/autostart /etc/xdg/labwc/autostart
 cmp files/kiosk.sh /opt/loxya-kiosk/kiosk.sh
 step 'Installation terminée. Vérifier le réseau et fermer les autres sessions avant redémarrage.'
+echo 'Facultatif après validation du bureau : bash setup.sh hardware (docs/boitier.md).'
 if ask 'Redémarrer maintenant ?'; then sudo reboot; fi

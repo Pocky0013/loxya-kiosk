@@ -39,6 +39,7 @@ if [[ ${1:-} == update ]]; then
     exit 0
 fi
 if [[ ${1:-} == undo ]]; then
+    [[ ! -e $base/v6/.managed ]] || fail 'Retirer d’abord les accessoires avec bash setup.sh hardware remove.'
     [[ -f $save/autostart ]] || fail 'Sauvegarde absente'
     for path in "$auto" "$conf"; do
         name=${path##*/}
