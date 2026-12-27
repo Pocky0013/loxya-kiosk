@@ -10,6 +10,30 @@ auto=/etc/xdg/labwc/autostart
 conf=/etc/lightdm/pi-greeter.conf
 save=/var/lib/loxya-kiosk/original
 theme=/usr/share/themes/LoxyaKiosk/gtk-3.0
+rule=/etc/polkit-1/rules.d/49-loxya-users.rules
+disable_local(){
+    rm -f "$rule" "$base/manage-local"
+}
+if [[ ${1:-} == --admin-standard ]]; then
+    disable_local
+    exit 0
+fi
+if [[ ${1:-} == --admin-local ]]; then
+    admin=${2:-}
+    [[ $admin =~ ^[a-z][a-z0-9_-]{0,30}$ && $admin != root && $admin == "${SUDO_USER:-}" ]] || fail 'Compte de maintenance requis.'
+    [[ -f $base/.managed && -f $save/autostart && -d ${rule%/*} ]] || fail 'Installation ou PolicyKit absent.'
+    cmp files/users.py "$base/users.py"
+    for item in /opt/ "$base" "$base/users.py"; do
+        [[ ! -L $item && $(stat -c %u "$item") == 0 && -z $(find "$item" -maxdepth 0 -perm /022 -print) ]] || fail "Chemin non protégé : $item"
+    done
+    temp=$(mktemp "${rule%/*}/.loxya.XXXXXXXX")
+    trap 'rm -f "$temp"' EXIT
+    sed "s/@ADMIN@/$admin/g" files/49-loxya-users.rules > "$temp"
+    chmod 644 "$temp"
+    install -m755 files/manage-local "$base/manage-local"
+    mv -f "$temp" "$rule"
+    exit 0
+fi
 if [[ ${1:-} == update ]]; then
     [[ -f $base/.managed && -f $save/autostart ]] || fail 'Installation absente'
     cmp -s "$auto" "$save/autostart.installed" || fail 'Autostart modifié localement'
@@ -55,6 +79,7 @@ if [[ ${1:-} == undo ]]; then
             cmp -s "$path" "$save/$name.installed" || cmp -s "$path" "$save/$name" || fail "Modification locale détectée : $path"
         fi
     done
+    disable_local
     cp -a "$save/autostart" "$auto"
     if [[ -f $save/pi-greeter.conf ]]; then cp -a "$save/pi-greeter.conf" "$conf"; fi
     mv "$save" "$save.restored-$(date +%s%N)"

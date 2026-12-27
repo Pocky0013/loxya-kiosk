@@ -12,6 +12,7 @@ import sys
 import unicodedata
 
 PATH = '/opt/loxya-kiosk/users.py'
+LOCAL = Path('/opt/loxya-kiosk/manage-local')
 STATE = Path('/var/lib/loxya-kiosk/suspended')
 INVALID = 'Identifiant Linux invalide. Commencer par une lettre, puis utiliser a–z, 0–9, _ ou - (31 caractères maximum).'
 
@@ -174,7 +175,7 @@ def operation(action, login, uid, value):
     return ''
 
 
-def servir(source, destination, timeout=300):
+def servir(source, destination, timeout=300, once=False):
     # Seuls les deux tubes privés de la fenêtre sont utilisés.
     while select.select([source], [], [], timeout)[0]:
         raw = source.readline(65537)
@@ -192,6 +193,8 @@ def servir(source, destination, timeout=300):
         del raw, request
         destination.write(json.dumps(result).encode() + b'\n')
         destination.flush()
+        if once:
+            return
 
 
 class Autorisation:
@@ -209,6 +212,12 @@ class Autorisation:
         if len(data) > 65536:
             return 'Saisie trop longue.'
         try:
+            if LOCAL.is_file():
+                result = subprocess.run(['/usr/bin/pkexec', '--disable-internal-agent', str(LOCAL)],
+                                        input=data, stdout=subprocess.PIPE)
+                if result.returncode or not result.stdout:
+                    return 'Autorisation refusée ou opération interrompue. Actualiser la liste.'
+                return json.loads(result.stdout)
             if self.process is None or self.process.poll() is not None:
                 self.fermer()
                 self.process = subprocess.Popen(
@@ -273,7 +282,7 @@ def interface():
     scroll.add(view)
     box.pack_start(scroll, True, True, 0)
     actions = row()
-    label(box, 'Autorisation administrateur valable dans cette fenêtre jusqu’à 5 minutes sans modification. Fermer pour terminer.')
+    label(box, 'Mode administrateur local. Verrouiller le bureau avant de quitter le poste.' if LOCAL.is_file() else 'Autorisation administrateur valable dans cette fenêtre jusqu’à 5 minutes sans modification. Fermer pour terminer.')
     info = label(box, 'Les comptes Linux et les accès au site Loxya se gèrent séparément.')
 
     def selected():
@@ -337,7 +346,8 @@ def interface():
         reveal = Gtk.CheckButton(label='Afficher les deux saisies')
         reveal.connect('toggled', montrer, first, second)
         body.add(reveal)
-        label(body, 'Linux demande le mot de passe administrateur au premier changement et après 5 minutes d’inactivité.')
+        if not LOCAL.is_file():
+            label(body, 'Linux demande le mot de passe administrateur au premier changement et après 5 minutes d’inactivité.')
         error = label(body)
         second.connect('changed', lambda _: error.set_text(''))
         first.connect('changed', lambda _: error.set_text(''))
@@ -369,7 +379,7 @@ def interface():
         body.set_border_width(16)
         body.set_spacing(10)
         label(body, f'Le compte Linux {name}, ses fichiers dans /home/{name}, son profil Chromium et sa boîte mail locale seront effacés. Cette action est irréversible. Le compte sur le site Loxya reste intact.')
-        label(body, f'Pour confirmer, retaper exactement « {name} ». Linux peut ensuite demander le mot de passe administrateur.')
+        label(body, f'Pour confirmer, retaper exactement « {name} ».')
         entry = Gtk.Entry()
         entry.connect('changed', lambda e: confirm.set_sensitive(e.get_text() == name))
         body.add(entry)
@@ -408,7 +418,7 @@ def interface():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['--manage'] and os.geteuid() == 0:
+    if sys.argv[1:] in (['--manage'], ['--once']) and os.geteuid() == 0:
         caller = pwd.getpwuid(int(os.environ['PKEXEC_UID']))
         if grp.getgrnam('sudo').gr_gid not in os.getgrouplist(caller.pw_name, caller.pw_gid):
             sys.exit(1)
@@ -417,7 +427,7 @@ if __name__ == '__main__':
             with open(os.devnull, 'r+b') as null:
                 os.dup2(null.fileno(), 0)
                 os.dup2(null.fileno(), 1)
-            servir(source, destination)
+            servir(source, destination, once=sys.argv[1] == '--once')
     elif len(sys.argv) == 1 and os.geteuid() != 0:
         interface()
     else:

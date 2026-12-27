@@ -149,9 +149,22 @@ rm bin/install
 bash setup.sh update <<< o
 cmp files/users.py root/opt/loxya-kiosk/users.py
 cmp files/kiosk.sh root/opt/loxya-kiosk/kiosk.sh
+# Reproduire le propriétaire root dans l'arborescence temporaire du test.
+mkdir -p root/etc/polkit-1/rules.d
+sed -i 's/stat -c %u "\$item"/echo 0/' install.sh
+rule=root/etc/polkit-1/rules.d/49-loxya-users.rules
+helper=root/opt/loxya-kiosk/manage-local
+if SUDO_USER=other bash install.sh --admin-local admin; then exit 1; fi
+SUDO_USER=admin bash setup.sh update --admin-local <<< o
+grep -q 'subject.user === "admin"' "$rule"
+[[ -x $helper ]]
+bash setup.sh update --admin-standard <<< o
+[[ ! -e $helper && ! -e $rule ]]
+SUDO_USER=admin bash install.sh --admin-local admin
 echo '# local' >> root/opt/loxya-kiosk/kiosk.sh
 if bash setup.sh update <<< o; then exit 1; fi
 bash setup.sh undo <<< o
+[[ ! -e $helper && ! -e $rule ]]
 sha256sum -c before
 rm operator
 # Dépôt SSH simulé par une redirection Git vers un dépôt local.

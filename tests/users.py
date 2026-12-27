@@ -163,6 +163,25 @@ class Comptes(unittest.TestCase):
             self.assertEqual(operation.call_count, 2)
             self.assertEqual(result.getvalue(), b'""\n""\n')
 
+    def test_admin_local(self):
+        import io
+        import os
+        with patch.object(users, 'LOCAL') as local, patch.object(users.subprocess, 'run') as run:
+            local.is_file.return_value = True
+            local.__str__.return_value = '/opt/loxya-kiosk/manage-local'
+            run.return_value = SimpleNamespace(returncode=0, stdout=b'""\n')
+            auth = users.Autorisation()
+            self.assertEqual(auth.demander('password', 'alice', 1002, 'abc'), '')
+            self.assertEqual(run.call_args.args[0], ['/usr/bin/pkexec', '--disable-internal-agent',
+                                                    '/opt/loxya-kiosk/manage-local'])
+            self.assertIsNone(auth.process)
+        r, w = os.pipe()
+        with os.fdopen(r, 'rb', buffering=0) as src, os.fdopen(w, 'wb', buffering=0) as dest, \
+                patch.object(users, 'operation', return_value='') as operation:
+            dest.write(b'["pause","bob",1005,""]\n' * 2)
+            users.servir(src, io.BytesIO(), timeout=0.1, once=True)
+            operation.assert_called_once_with('pause', 'bob', 1005, '')
+
     def test_sessions(self):
         with patch.object(users.subprocess, 'check_output', return_value='4 1002 alice seat0 x\n5 1003 bob - x'):
             self.assertEqual(users.sessions(), {'1002'})
