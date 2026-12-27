@@ -26,6 +26,10 @@ Sur le Pi testé, les deux fichiers indiquaient `NOOP-1`. Avec TigerVNC Viewer, 
 
 [Documentation Raspberry Pi sur les accès distants](https://www.raspberrypi.com/documentation/computers/remote-access.html)
 
+## Voyant rouge PWR
+
+Après une mise à jour du dépôt, lancer directement `bash setup.sh customize`. Le réglage est indépendant de la version du service. Le retrait des accessoires le conserve. La restauration complète avec `bash setup.sh undo` retire uniquement la règle PWR créée par le kit et restée intacte. [Diagnostic et rétablissement](boitier.md#voyants-internes).
+
 ## Accessoires V6.1
 
 Le service facultatif se gère séparément. Contrôler le profil avec `systemctl cat loxya-v6` et les derniers événements avec `sudo journalctl -b -u loxya-v6 -n 60`. Après correction d’une erreur de configuration, lancer `sudo systemctl reset-failed loxya-v6` puis `sudo systemctl restart loxya-v6`. Son absence est normale sur un kiosque standard.

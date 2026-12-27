@@ -7,8 +7,8 @@ trap 'rm -rf "$t"' EXIT
 cp -r files personal.sh "$t/"
 mkdir "$t/hardware"
 cp hardware/loxya_v6.py "$t/hardware/"
-for script in setup.sh install.sh hardware/install.sh; do
-    sed -E "s#/(etc|opt|var/lib|usr/share|proc)/#$t/root/\\1/#g;s/EUID == 0/EUID >= 0/" "$script" > "$t/$script"
+for script in setup.sh install.sh hardware/install.sh hardware/pwr.sh; do
+    sed -E "s#/(etc|opt|var/lib|usr/share|proc|sys)/#$t/root/\\1/#g;s/EUID == 0/EUID >= 0/" "$script" > "$t/$script"
 done
 cd "$t"
 mkdir -p root/{proc/device-tree,etc/{lightdm,xdg/labwc,init.d}} bin home
@@ -180,7 +180,39 @@ cp source/*.png local/
 bash setup.sh customize <<< $'o\nn\nn\nn'
 cmp local/login.png root/opt/loxya-kiosk/login.png
 grep -q LoxyaKiosk root/etc/lightdm/pi-greeter.conf
+# Le réglage de PWR ne requiert ni GPIO ni service. Les autres voyants sont intacts.
+mkdir -p root/sys/class/leds/{PWR,ACT} root/etc/udev/rules.d
+pwr=root/sys/class/leds/PWR/brightness
+act=root/sys/class/leds/ACT/brightness
+rule=root/etc/udev/rules.d/99-loxya-led.rules
+echo 1 > "$pwr"
+echo 42 > "$act"
+bash setup.sh customize <<< $'n\nn\n\nn'
+[[ ! -e $rule && $(cat "$pwr") == 1 ]]
+bash setup.sh customize <<< $'n\nn\no\nn'
+[[ $(cat "$pwr") == 0 && $(cat "$act") == 42 ]]
+grep -Fx 'ACTION=="add", SUBSYSTEM=="leds", KERNEL=="PWR", ATTR{brightness}="0"' "$rule"
+bash setup.sh customize <<< $'n\nn\nn\nn'
+[[ -f $rule && $(cat "$pwr") == 0 ]]
+bash setup.sh customize <<< $'n\nn\no\nn'
+[[ ! -e $rule && $(cat "$pwr") == 1 ]]
+echo 'custom' > "$rule"
+bash setup.sh customize <<< $'n\nn\nn'
+grep -qx custom "$rule"
+rm "$rule"
+ln -s "$act" "$rule"
+bash setup.sh customize <<< $'n\nn\nn'
+[[ -L $rule && $(cat "$act") == 42 ]]
+rm "$rule"
+bash setup.sh customize <<< $'n\nn\no\nn'
+sed -i '1d' "$rule"
+bash hardware/pwr.sh undo
+[[ -f $rule ]]
+bash setup.sh customize <<< $'n\nn\no\nn'
+[[ ! -e $rule ]]
+bash setup.sh customize <<< $'n\nn\no\nn'
 bash setup.sh undo <<< o
+[[ ! -e $rule && $(cat "$pwr") == 1 && $(cat "$act") == 42 ]]
 test ! -f home/.local/share/applications/loxya-users.desktop
 sha256sum -c before
 echo 'Installation rapide OK'
