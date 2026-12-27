@@ -130,6 +130,8 @@ rm -f bin/{python3,apt-get}
 echo 'echo graphical.target' > bin/systemctl
 echo '# revision' >> files/kiosk.sh
 cp root/opt/loxya-kiosk/kiosk.sh previous
+cp root/opt/loxya-kiosk/users.py previous-users
+echo '# nouveau gestionnaire' >> files/users.py
 cat > bin/install <<'MOCK'
 #!/bin/bash
 if [[ ${!#} == */etc/xdg/labwc/autostart ]]; then
@@ -141,9 +143,11 @@ MOCK
 chmod +x bin/install
 if bash setup.sh update <<< o; then exit 1; else [[ $? == 42 ]]; fi
 cmp previous root/opt/loxya-kiosk/kiosk.sh
+cmp previous-users root/opt/loxya-kiosk/users.py
 cmp files/autostart root/etc/xdg/labwc/autostart
 rm bin/install
 bash setup.sh update <<< o
+cmp files/users.py root/opt/loxya-kiosk/users.py
 cmp files/kiosk.sh root/opt/loxya-kiosk/kiosk.sh
 echo '# local' >> root/opt/loxya-kiosk/kiosk.sh
 if bash setup.sh update <<< o; then exit 1; fi

@@ -143,7 +143,7 @@ if [[ $mode == customize ]]; then
 fi
 
 if [[ $mode == update ]]; then
-    ask 'Actualiser le lanceur et le démarrage Labwc depuis cette copie du projet ?' || exit 0
+    ask 'Actualiser le gestionnaire de comptes, le lanceur et le démarrage Labwc depuis cette copie du projet ?' || exit 0
     step 'Mise à jour du kiosque'
     sudo bash install.sh update
     step 'Mise à jour terminée. Rouvrir la session.'

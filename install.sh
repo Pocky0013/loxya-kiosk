@@ -20,7 +20,13 @@ if [[ ${1:-} == update ]]; then
     sh -n files/autostart
     backup=$(mktemp -d /var/lib/loxya-kiosk/update.XXXXXXXX)
     cp -a "$auto" "$base/kiosk.sh" "$backup/"
+    if [[ -f $base/users.py ]]; then cp -a "$base/users.py" "$backup/users.py"; fi
     rollback_update(){
+        if [[ -f $backup/users.py ]]; then
+            cp -a "$backup/users.py" "$base/users.py"
+        else
+            rm -f "$base/users.py"
+        fi
         cp -a "$backup/kiosk.sh" "$base/kiosk.sh"
         cp -a "$backup/autostart" "$auto"
         cp -a "$backup/autostart" "$save/autostart.installed"
@@ -31,7 +37,9 @@ if [[ ${1:-} == update ]]; then
         install -m755 "files/$src" "$save/$src.installed"
     done
     install -m755 files/kiosk.sh "$base/kiosk.sh"
+    install -m644 files/users.py "$base/users.py"
     install -m755 files/autostart "$auto"
+    cmp files/users.py "$base/users.py"
     cmp files/kiosk.sh "$base/kiosk.sh"
     cmp files/autostart "$auto"
     trap - EXIT
