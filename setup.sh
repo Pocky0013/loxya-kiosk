@@ -135,6 +135,22 @@ if [[ $mode == customize ]]; then
         sudo apt-get install -y wayvnc
         sudo raspi-config nonint do_vnc 0
     fi
+    admin=$(id -un)
+    if [[ -f /opt/loxya-kiosk/manage-local ]]; then
+        if ask 'Utilisateurs Loxya — rétablir la demande du mot de passe administrateur ?'; then
+            sudo bash install.sh --admin-standard
+            step 'Mode standard rétabli. Fermer et rouvrir Utilisateurs Loxya.'
+        fi
+    else
+        echo "Toute application ou personne contrôlant le bureau actif de $admin, y compris via VNC, pourra gérer et supprimer les comptes kiosque."
+        if ask "Utilisateurs Loxya — autoriser $admin à gérer les comptes sans ressaisir son mot de passe sur ce bureau ?"; then
+            if ! cmp -s files/users.py /opt/loxya-kiosk/users.py; then
+                fail 'Gestionnaire différent. Vérifier les adaptations locales puis lancer bash setup.sh update avant de personnaliser.'
+            fi
+            sudo bash install.sh --admin-local "$admin"
+            step 'Mode administrateur local activé. Fermer et rouvrir Utilisateurs Loxya.'
+        fi
+    fi
     sudo bash hardware/pwr.sh
     if ask 'Configurer le boîtier facultatif (voir docs/boitier.md) ?'; then
         exec bash setup.sh hardware
