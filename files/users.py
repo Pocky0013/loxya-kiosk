@@ -1,6 +1,8 @@
 #!/usr/bin/python3 -I
 """Comptes locaux du kiosque. Aucun accès au serveur Loxya."""
 import grp
+import json
+import select
 import os
 from pathlib import Path
 import pwd
@@ -157,6 +159,77 @@ def sessions(local=True):
             if len(fields := line.split()) >= 4 and (not local or fields[3] == 'seat0')}
 
 
+def operation(action, login, uid, value):
+    try:
+        if action == 'create':
+            creer(login, value)
+        else:
+            gerer(action, login, uid, value)
+    except ValueError as exc:
+        return str(exc)
+    except (KeyError, OSError, subprocess.SubprocessError) as exc:
+        if isinstance(exc, subprocess.CalledProcessError) and exc.cmd[0] == '/usr/sbin/chpasswd':
+            return 'Mot de passe refusé par Linux. Sélectionner le compte et réessayer avec un autre mot de passe.'
+        return 'Opération incomplète. Actualiser et vérifier le compte Linux.'
+    return ''
+
+
+def servir(source, destination, timeout=300):
+    # Seuls les deux tubes privés de la fenêtre sont utilisés.
+    while select.select([source], [], [], timeout)[0]:
+        raw = source.readline(65537)
+        if not raw or len(raw) > 65536 or not raw.endswith(b'\n'):
+            return
+        try:
+            request = json.loads(raw)
+        except ValueError:
+            return
+        if (not isinstance(request, list) or len(request) != 4
+                or not all(isinstance(request[i], str) for i in (0, 1, 3))
+                or type(request[2]) is not int):
+            return
+        result = operation(*request)
+        del raw, request
+        destination.write(json.dumps(result).encode() + b'\n')
+        destination.flush()
+
+
+class Autorisation:
+    process = None
+
+    def fermer(self):
+        child, self.process = self.process, None
+        if child is not None:
+            child.stdin.close()
+            child.stdout.close()
+            child.wait()
+
+    def demander(self, action, login, uid, value):
+        data = json.dumps([action, login, uid, value]).encode() + b'\n'
+        if len(data) > 65536:
+            return 'Saisie trop longue.'
+        try:
+            if self.process is None or self.process.poll() is not None:
+                self.fermer()
+                self.process = subprocess.Popen(
+                    ['/usr/bin/pkexec', '--disable-internal-agent', '/usr/bin/python3',
+                     '-I', PATH, '--manage'], stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE, bufsize=0)
+            child = self.process
+            if child.stdin.write(data) != len(data):
+                raise OSError
+            reply = child.stdout.readline()
+            if reply:
+                return json.loads(reply)
+            code = child.wait()
+            if code in (126, 127):
+                return 'Autorisation annulée ou refusée.'
+        except (OSError, ValueError):
+            pass
+        self.fermer()
+        return 'Autorisation expirée ou interrompue. Vérifier la liste avant de réessayer.'
+
+
 def interface():
     import gi
     gi.require_version('Gtk', '3.0')
@@ -200,6 +273,7 @@ def interface():
     scroll.add(view)
     box.pack_start(scroll, True, True, 0)
     actions = row()
+    label(box, 'Autorisation administrateur valable dans cette fenêtre jusqu’à 5 minutes sans modification. Fermer pour terminer.')
     info = label(box, 'Les comptes Linux et les accès au site Loxya se gèrent séparément.')
 
     def selected():
@@ -226,17 +300,13 @@ def interface():
             store.append([name, 'Suspendu' if paused else 'Autorisé', state, uid, paused])
         selection()
 
+    auth = Autorisation()
+
     def execute(action, login, uid, secret=''):
-        try:
-            res = subprocess.run(['/usr/bin/pkexec', '--disable-internal-agent', '/usr/bin/python3',
-                                  '-I', PATH, action, login, str(uid)], input=secret, encoding='utf-8',
-                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        except OSError:
-            info.set_text('Autorisation système indisponible.')
-            return
+        error = auth.demander(action, login, uid, secret)
         refresh()
-        if res.returncode:
-            info.set_text(res.stdout.strip() or 'Autorisation annulée ou indisponible.')
+        if error:
+            info.set_text(error)
             return
         messages = {'delete': 'Compte et dossier personnel supprimés', 'create': 'Compte créé', 'password': 'Mot de passe modifié',
                     'pause': 'Nouvelles connexions suspendues', 'resume': 'Accès rétabli'}
@@ -267,7 +337,7 @@ def interface():
         reveal = Gtk.CheckButton(label='Afficher les deux saisies')
         reveal.connect('toggled', montrer, first, second)
         body.add(reveal)
-        label(body, 'Après validation, Linux peut demander le mot de passe du compte administrateur.')
+        label(body, 'Linux demande le mot de passe administrateur au premier changement et après 5 minutes d’inactivité.')
         error = label(body)
         second.connect('changed', lambda _: error.set_text(''))
         first.connect('changed', lambda _: error.set_text(''))
@@ -331,27 +401,23 @@ def interface():
     refresh()
     win.connect('destroy', Gtk.main_quit)
     win.show_all()
-    Gtk.main()
+    try:
+        Gtk.main()
+    finally:
+        auth.fermer()
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 4 and os.geteuid() == 0:
-        try:
-            action, login, uid = sys.argv[1:]
-            secret = sys.stdin.buffer.read().decode('utf-8')
-            if action == 'create':
-                creer(login, secret)
-            else:
-                gerer(action, login, int(uid), secret)
-        except ValueError as exc:
-            print(exc)
+    if sys.argv[1:] == ['--manage'] and os.geteuid() == 0:
+        caller = pwd.getpwuid(int(os.environ['PKEXEC_UID']))
+        if grp.getgrnam('sudo').gr_gid not in os.getgrouplist(caller.pw_name, caller.pw_gid):
             sys.exit(1)
-        except (KeyError, OSError, subprocess.SubprocessError) as exc:
-            if isinstance(exc, subprocess.CalledProcessError) and exc.cmd[0] == '/usr/sbin/chpasswd':
-                print('Mot de passe refusé par Linux. Sélectionner le compte et réessayer avec un autre mot de passe.')
-            else:
-                print('Opération incomplète. Actualiser et vérifier le compte Linux.')
-            sys.exit(1)
+        # Réserver le protocole au gestionnaire, sans le transmettre aux outils système.
+        with os.fdopen(os.dup(0), 'rb', buffering=0) as source, os.fdopen(os.dup(1), 'wb') as destination:
+            with open(os.devnull, 'r+b') as null:
+                os.dup2(null.fileno(), 0)
+                os.dup2(null.fileno(), 1)
+            servir(source, destination)
     elif len(sys.argv) == 1 and os.geteuid() != 0:
         interface()
     else:

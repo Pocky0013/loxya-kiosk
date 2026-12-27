@@ -131,6 +131,38 @@ class Comptes(unittest.TestCase):
             with self.assertRaises(ValueError):
                 users.verifier_dossier('alice', 1002)
 
+    @patch.object(users.subprocess, 'Popen')
+    def test_autorisation(self, popen):
+        auth = users.Autorisation()
+        child = popen.return_value
+        child.poll.return_value = None
+        child.stdin.write.side_effect = len
+        child.stdout.readline.return_value = b'""\n'
+        for action in ['create', 'password']:
+            self.assertEqual(auth.demander(action, 'bob', 1005, 'secret'), '')
+        self.assertEqual(popen.call_count, 1)
+        self.assertNotIn('secret', str(popen.call_args))
+        child.poll.return_value = 0
+        auth.demander('pause', 'bob', 1005, '')
+        self.assertEqual(popen.call_count, 2)
+        auth.fermer()
+        self.assertIsNone(auth.process)
+        self.assertEqual(child.stdin.close.call_count, 2)
+
+    @patch.object(users, 'operation', return_value='')
+    def test_canal(self, operation):
+        import io
+        import os
+        r, w = os.pipe()
+        with os.fdopen(r, 'rb', buffering=0) as source, os.fdopen(w, 'wb', buffering=0) as dest:
+            result = io.BytesIO()
+            users.servir(source, result, 0)
+            operation.assert_not_called()
+            dest.write(b'["create","bob",0,"xyz"]\n["pause","bob",1005,""]\n{}\n')
+            users.servir(source, result, 0.01)
+            self.assertEqual(operation.call_count, 2)
+            self.assertEqual(result.getvalue(), b'""\n""\n')
+
     def test_sessions(self):
         with patch.object(users.subprocess, 'check_output', return_value='4 1002 alice seat0 x\n5 1003 bob - x'):
             self.assertEqual(users.sessions(), {'1002'})
