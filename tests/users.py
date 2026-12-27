@@ -99,6 +99,38 @@ class Comptes(unittest.TestCase):
             users.gerer('password','alice',1002,'new')
             self.assertEqual(run.call_args.kwargs['input'], 'alice:new\n')
 
+    def test_suppression(self):
+        with TemporaryDirectory() as tmp, patch.object(users, 'STATE', Path(tmp)), \
+                patch.object(users, 'collaborateur', return_value=1002), \
+                patch.object(users, 'verifier_dossier') as home, \
+                patch.object(users.subprocess, 'check_output') as out, \
+                patch.object(users.subprocess, 'run') as run:
+            path = users.marker('alice', 1002)
+            path.touch()
+            out.return_value = '5 1002 alice - x'
+            for uid, typed in [(1003, 'alice'), (1002, 'Alice'), (1002, 'alice')]:
+                with self.assertRaises(ValueError):
+                    users.gerer('delete', 'alice', uid, typed)
+            out.return_value = ''
+            home.side_effect = ValueError
+            with self.assertRaises(ValueError):
+                users.gerer('delete', 'alice', 1002, 'alice')
+            run.assert_not_called()
+            home.side_effect = None
+            run.side_effect = users.subprocess.CalledProcessError(8, 'userdel')
+            with self.assertRaises(ValueError):
+                users.gerer('delete', 'alice', 1002, 'alice')
+            self.assertTrue(path.exists())
+            run.side_effect = None
+            users.gerer('delete', 'alice', 1002, 'alice')
+            run.assert_called_with(['/usr/sbin/userdel', '--remove', 'alice'], check=True)
+            self.assertFalse(path.exists())
+
+    def test_dossier_non_standard(self):
+        with patch.object(users.pwd, 'getpwnam', return_value=SimpleNamespace(pw_dir='/home')):
+            with self.assertRaises(ValueError):
+                users.verifier_dossier('alice', 1002)
+
     def test_sessions(self):
         with patch.object(users.subprocess, 'check_output', return_value='4 1002 alice seat0 x\n5 1003 bob - x'):
             self.assertEqual(users.sessions(), {'1002'})

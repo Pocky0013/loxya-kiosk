@@ -22,7 +22,7 @@ Utiliser une adresse complète commençant par `https://`, sans espaces ni ident
 
 L’[installateur](start.sh) récupère le kit Git et lance l’assistant. Indiquer l’URL HTTPS de Loxya et le premier identifiant Linux (par exemple `operateur`, distinct de l’administrateur et du groupe `loxya`). Confirmer, définir le mot de passe puis accepter le redémarrage. Choisir le compte créé dans LightDM pour ouvrir Loxya. L’accès au site peut demander une identification séparée.
 
-Depuis le bureau de maintenance, ouvrir [**Utilisateurs Loxya**](docs/maintenance.md) pour ajouter un collaborateur, voir les sessions locales, modifier un mot de passe ou suspendre et réactiver un accès. **Personnaliser** plus tard les images, WayVNC, le [voyant rouge PWR](docs/boitier.md#voyants-internes) ou le boîtier avec `bash ~/loxya-kiosk/setup.sh customize`. Aucun accès GitHub privé requis pour le parcours standard. [Installation détaillée et options](docs/installation.md).
+Depuis le bureau de maintenance, ouvrir [**Utilisateurs Loxya**](docs/maintenance.md) pour ajouter un collaborateur, voir les sessions locales, modifier un mot de passe, suspendre ou réactiver un accès et supprimer un compte local. **Personnaliser** plus tard les images, WayVNC, le [voyant rouge PWR](docs/boitier.md#voyants-internes) ou le boîtier avec `bash ~/loxya-kiosk/setup.sh customize`. Aucun accès GitHub privé requis pour le parcours standard. [Installation détaillée et options](docs/installation.md).
 
 ## Utiliser le terminal avec ou sans boîtier
 
