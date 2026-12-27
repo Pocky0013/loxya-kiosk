@@ -2,7 +2,7 @@
 
 Un terminal partagé pour les équipes qui préparent et réceptionnent du matériel avec [Loxya](https://www.loxya.com/). Chaque personne ouvre sa session Linux et retrouve son propre profil Chromium sur le même poste. Aucun accès à la base de données de Loxya n’est nécessaire.
 
-**Projet communautaire indépendant, en phase de test.** Le prototype tourne sur Raspberry Pi 4B avec Raspberry Pi OS Trixie 64 bits, LightDM et Labwc. Cette adaptation générique a été testée en simulation. La validation sur une installation vierge reste à faire.
+**Projet communautaire indépendant, en phase de test.** Le prototype tourne sur Raspberry Pi 4B avec Raspberry Pi OS Trixie 64 bits, LightDM et Labwc. La V6.1 a été testée sur un SSD vierge. L’ouverture de session, la déconnexion par le cadenas, le ruban et le cycle arrêt/réveil avec le même bouton ont été confirmés sur le prototype. [Résultats et contrôles restants](docs/terrain.md).
 
 ## Démarrage rapide
 
@@ -18,7 +18,7 @@ Sur le Pi, lancer cette ligne depuis le compte de maintenance.
 curl -fsSL https://raw.githubusercontent.com/Pocky0013/loxya-kiosk/main/start.sh -o ~/loxya-start.sh && bash ~/loxya-start.sh
 ```
 
-Cette commande vise la version publiée sur main. Pour essayer une branche avant fusion, remplacer main dans le lien par le nom de la branche et passer ce même nom après `bash ~/loxya-start.sh`.
+Utiliser une adresse complète commençant par `https://`, sans espaces ni identifiants. Le terminal ouvre une instance Loxya existante.
 
 L’[installateur](start.sh) récupère le kit Git et lance l’assistant. Indiquer l’URL HTTPS de Loxya et le premier identifiant Linux (par exemple `operateur`, distinct de l’administrateur et du groupe `loxya`). Confirmer, définir le mot de passe puis accepter le redémarrage. Choisir le compte créé dans LightDM pour ouvrir Loxya. L’accès au site peut demander une identification séparée.
 
@@ -28,7 +28,7 @@ L’[installateur](start.sh) récupère le kit Git et lance l’assistant. Indiq
 
 **L’installation standard fonctionne sans boutons, sans ruban et sans service GPIO.** Un clavier suffit pour quitter le kiosque avec Alt + F4.
 
-Sur un Pi 4B équipé, suivre le [guide du boîtier V6](docs/boitier.md) avant tout branchement. Après validation du kiosque, lancer `bash setup.sh hardware` pour choisir les deux touches capacitives, les cinq LED adressables ou les deux. L’arrêt réel et le suivi WayVNC sont des choix distincts, désactivés par défaut. Le service démarre automatiquement une fois installé.
+Sur un Pi 4B équipé, suivre le [guide du boîtier V6.1](docs/boitier.md) avant tout branchement. Après validation du kiosque, lancer `bash setup.sh hardware` pour choisir les deux touches capacitives, les cinq LED adressables ou les deux. L’arrêt réel et le suivi WayVNC sont des choix distincts, désactivés par défaut. Le service démarre automatiquement une fois installé.
 
 ## Pourquoi deux dépôts ?
 
@@ -59,7 +59,7 @@ Depuis le compte de maintenance choisi dans Imager, lancer `bash setup.sh add-us
 
 - [Installation sur un Pi neuf et création des comptes](docs/installation.md)
 - [Personnaliser les écrans avec des images locales ou un dépôt privé](docs/personnalisation.md)
-- [Boîtier V6, câblage, installation facultative, essais et retrait](docs/boitier.md)
+- [Boîtier V6.1, câblage, installation facultative, essais et retrait](docs/boitier.md)
 - [Retour d’expérience, matériel et tests sur site](docs/terrain.md)
 - [Maintenance, dépannage et retour arrière](docs/maintenance.md)
 

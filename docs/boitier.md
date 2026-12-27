@@ -2,7 +2,7 @@
 
 Le [kiosque standard](installation.md) fonctionne avec un clavier et une souris. **Sans boîtier, s’arrêter après `bash setup.sh`.** Aucun compte spécial, fil, pilote PWM ou service d’accessoires supplémentaire n’est nécessaire.
 
-L’extension concerne le Pi 4B sous Raspberry Pi OS Trixie 64 bits avec LightDM et Labwc. La V6 d’essai a fonctionné sur microSD via VNC. Le kit public installe ses propres dépendances. Valider cette installation sur un support de test avant le passage au SSD. Conserver la microSD du prototype à part.
+L’extension concerne le Pi 4B sous Raspberry Pi OS Trixie 64 bits avec LightDM et Labwc. La V6.1 a été [essayée sur SSD](terrain.md) après les essais sur microSD. Le kit public installe ses propres dépendances. Valider cette installation sur un support de test avant le passage au SSD. Conserver la microSD du prototype à part.
 
 ## Choisir son équipement
 
@@ -113,9 +113,28 @@ L’intensité est un pourcentage du réglage du prototype, entre 10 et 200. À 
 
 ## Diagnostic et retrait
 
+### Le ruban passe au vert puis au bleu sans arrêt
+
+Maintenir Marche environ quatre secondes puis relâcher. Le vert indique que la durée est correcte, même en simulation. Contrôler les options et le journal :
+
+```bash
+systemctl show loxya-v6 -p ExecStart --no-pager
+sudo journalctl -b -u loxya-v6 -n 30 --no-pager
+```
+
+Sans `--poweroff`, la simulation est volontaire. Avec cette option, le journal doit afficher « Arrêt confirmé au relâchement ». Les premières versions de test de la V6.1 ignoraient cette commande. Le correctif `012f8b6` est inclus dans la version publiée. Si le correctif a déjà été installé et testé sur le Pi, aucune réinstallation du service n’est nécessaire. Sinon, mettre à jour le dépôt et réinstaller le module comme indiqué plus bas.
+
+### Voyants internes
+
+Les voyants matériels sont indépendants du ruban. Pour identifier celui du Pi, lister les noms avec `ls /sys/class/leds/`. Si `PWR` est présent, essayer temporairement `echo 0 | sudo tee /sys/class/leds/PWR/brightness`. Le redémarrage rétablit la configuration initiale. Cette commande retire un indicateur visuel d’alimentation. L’installateur ne change aucun voyant. Les LED propres aux accessoires peuvent rester allumées, y compris après l’arrêt de Linux. [Interface LED du noyau](https://docs.kernel.org/leds/leds-class.html).
+
+### Déconnexion et accès distant
+
 En V6.1, le cadenas appelle [loginctl terminate-session](https://manpages.debian.org/trixie/systemd/loginctl.1.en.html) sur la session Wayland active de seat0. Le service vérifie le groupe loxya, exclut le groupe sudo et contrôle la cible au relâchement. Les processus de la session sont arrêtés, y compris Chromium. Les saisies en cours peuvent être perdues. Aucun effacement de profil, aucune déconnexion côté serveur Loxya. Attendre le retour effectif à LightDM avant de quitter le terminal. En cas de doute, vérifier `loginctl list-sessions` depuis SSH.
 
 Si VNC reste gris, vérifier `systemctl status wayvnc wayvnc-control` et `sudo wayvncctl --socket=/run/wayvnc/wayvncctl.sock output-list`. Le suivi demande un rattachement au changement de session. Le changement temporaire d’échelle ne concerne que la sortie virtuelle unique NOOP-1 à échelle 1. Une reconnexion peut être nécessaire. Voir [la maintenance VNC](maintenance.md#écran-distant).
+
+### Retrait et réinstallation
 
 Pour modifier le profil ou actualiser le module, relever les options avec `systemctl cat loxya-v6`, quitter le kiosque, retirer le service puis refaire la sélection depuis la version souhaitée du dépôt. Pour ne garder que le kiosque, exécuter seulement la première commande.
 

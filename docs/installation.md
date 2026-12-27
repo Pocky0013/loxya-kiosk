@@ -58,6 +58,6 @@ systemctl is-enabled ssh
 
 Si le redémarrage a été différé, utiliser `sudo reboot` après fermeture des sessions. Tester deux utilisateurs, la fermeture avec Alt + F4, le scanner et le retour au bureau du compte de maintenance. Voir la [recette sur site](terrain.md) et les [procédures de maintenance](maintenance.md).
 
-## 5. Ajouter les accessoires V6 si le poste en est équipé
+## 5. Ajouter les accessoires V6.1 si le poste en est équipé
 
-Le poste standard est prêt après l’étape 4. Les accessoires ne dépendent ni du thème ni de WayVNC. Sur un Pi 4B équipé, consulter [le câblage et les prérequis](boitier.md) avant de raccorder les composants, puis exécuter `bash setup.sh hardware`. On peut installer les boutons seuls, le ruban seul ou l’ensemble. Tester le réveil et la protection de session avant la mise en service.
+Le poste standard est prêt après l’étape 4. Les accessoires ne dépendent ni du thème ni de WayVNC. Sur un Pi 4B équipé, consulter [le câblage et les prérequis](boitier.md) avant de raccorder les composants, puis exécuter `bash setup.sh hardware`. On peut installer les boutons seuls, le ruban seul ou l’ensemble. Tester la fin de session et le réveil avant la mise en service. Si la vérification PWM interrompt l’installation, suivre le [guide du boîtier](boitier.md), redémarrer puis relancer uniquement `bash ~/loxya-kiosk/setup.sh hardware`. Les images, les comptes et le réseau restent en place.
