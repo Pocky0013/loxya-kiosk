@@ -194,9 +194,18 @@ grep -q 'usermod -aG loxya staff' calls
 if grep -Eq 'wayvnc|gpiozero|lgpio' calls; then exit 1; fi
 mkdir local
 cp source/*.png local/
-bash setup.sh customize <<< $'o\nn\nn\nn'
+bash setup.sh customize <<< $'o\nn\nn\nn\nn'
 cmp local/login.png root/opt/loxya-kiosk/login.png
 grep -q LoxyaKiosk root/etc/lightdm/pi-greeter.conf
+# Personnalisation sans mise à jour, sur une installation rapide.
+[[ ! -e $helper && ! -e $rule ]]
+SUDO_USER=admin bash setup.sh customize <<< $'n\nn\no\nn'
+[[ -x $helper ]]
+grep -q 'subject.user === "admin"' "$rule"
+bash setup.sh customize <<< $'n\nn\n\nn'
+[[ -x $helper && -f $rule ]]
+bash setup.sh customize <<< $'n\nn\no\nn'
+[[ ! -e $helper && ! -e $rule ]]
 # Le réglage de PWR ne requiert ni GPIO ni service. Les autres voyants sont intacts.
 mkdir -p root/sys/class/leds/{PWR,ACT} root/etc/udev/rules.d
 pwr=root/sys/class/leds/PWR/brightness
@@ -204,30 +213,30 @@ act=root/sys/class/leds/ACT/brightness
 rule=root/etc/udev/rules.d/99-loxya-led.rules
 echo 1 > "$pwr"
 echo 42 > "$act"
-bash setup.sh customize <<< $'n\nn\n\nn'
+bash setup.sh customize <<< $'n\nn\nn\n\nn'
 [[ ! -e $rule && $(cat "$pwr") == 1 ]]
-bash setup.sh customize <<< $'n\nn\no\nn'
+bash setup.sh customize <<< $'n\nn\nn\no\nn'
 [[ $(cat "$pwr") == 0 && $(cat "$act") == 42 ]]
 grep -Fx 'ACTION=="add", SUBSYSTEM=="leds", KERNEL=="PWR", ATTR{brightness}="0"' "$rule"
-bash setup.sh customize <<< $'n\nn\nn\nn'
+bash setup.sh customize <<< $'n\nn\nn\nn\nn'
 [[ -f $rule && $(cat "$pwr") == 0 ]]
-bash setup.sh customize <<< $'n\nn\no\nn'
+bash setup.sh customize <<< $'n\nn\nn\no\nn'
 [[ ! -e $rule && $(cat "$pwr") == 1 ]]
 echo 'custom' > "$rule"
-bash setup.sh customize <<< $'n\nn\nn'
+bash setup.sh customize <<< $'n\nn\nn\nn'
 grep -qx custom "$rule"
 rm "$rule"
 ln -s "$act" "$rule"
-bash setup.sh customize <<< $'n\nn\nn'
+bash setup.sh customize <<< $'n\nn\nn\nn'
 [[ -L $rule && $(cat "$act") == 42 ]]
 rm "$rule"
-bash setup.sh customize <<< $'n\nn\no\nn'
+bash setup.sh customize <<< $'n\nn\nn\no\nn'
 sed -i '1d' "$rule"
 bash hardware/pwr.sh undo
 [[ -f $rule ]]
-bash setup.sh customize <<< $'n\nn\no\nn'
+bash setup.sh customize <<< $'n\nn\nn\no\nn'
 [[ ! -e $rule ]]
-bash setup.sh customize <<< $'n\nn\no\nn'
+bash setup.sh customize <<< $'n\nn\nn\no\nn'
 bash setup.sh undo <<< o
 [[ ! -e $rule && $(cat "$pwr") == 1 && $(cat "$act") == 42 ]]
 test ! -f home/.local/share/applications/loxya-users.desktop

@@ -128,7 +128,7 @@ Sans `--poweroff`, la simulation est volontaire. Avec cette option, le journal d
 
 Le voyant rouge PWR du Pi est distinct du ruban, de la LED verte ACT et du voyant du HAT PoE. L’installation standard les laisse inchangés. Le réglage PWR est disponible même sans boîtier.
 
-Depuis le compte de maintenance, lancer `bash ~/loxya-kiosk/setup.sh customize`. Après WayVNC, répondre **o** pour éteindre PWR. Répondre **n** à la question suivante si les accessoires sont déjà installés. Pour rétablir PWR, relancer le même assistant et accepter le rétablissement. Entrée conserve toujours l’état configuré.
+Depuis le compte de maintenance, lancer `bash ~/loxya-kiosk/setup.sh customize`. Après WayVNC et la gestion des comptes, répondre **o** pour éteindre PWR. Répondre **n** à la question suivante si les accessoires sont déjà installés. Pour rétablir PWR, relancer le même assistant et accepter le rétablissement. Entrée conserve toujours l’état configuré.
 
 - L’assistant écrit uniquement dans `/sys/class/leds/PWR/brightness`. L’effet immédiat a été observé sur le Pi 4B. Une règle udev dans `/etc/udev/rules.d/99-loxya-led.rules` répète l’extinction au démarrage de Linux. Vérifier après redémarrage avec `cat /sys/class/leds/PWR/brightness` (valeur attendue 0). Un bref éclairage au démarrage ou après arrêt reste possible. Un voyant éteint ne prouve pas que le Pi est hors tension.
 - Si PWR est absent, le réglage est ignoré. L’assistant reconnaît l’ancienne règle manuelle identique et propose son retrait. Il préserve les liens symboliques et les règles différentes. Le rétablissement demande le rallumage immédiat, puis le système reprend la gestion normale au prochain démarrage.
