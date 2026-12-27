@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -I
+"""Point d’entrée PolicyKit sans argument, limité à une opération."""
+import os
+import runpy
+import sys
+
+if len(sys.argv) != 1 or os.geteuid() != 0:
+    sys.exit(1)
+sys.argv = ['/opt/loxya-kiosk/users.py', '--once']
+runpy.run_path(sys.argv[0], run_name='__main__')

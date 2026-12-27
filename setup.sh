@@ -143,10 +143,20 @@ if [[ $mode == customize ]]; then
 fi
 
 if [[ $mode == update ]]; then
+    option=${2:-}
+    case "$option" in
+        --admin-local)
+            echo "Le bureau actif de $(id -un) pourra gérer les comptes kiosque sans redemander le mot de passe, y compris via VNC."
+            ;;
+        --admin-standard) echo 'Rétablir la demande de mot de passe administrateur.' ;;
+        '') ;;
+        *) fail 'Usage : bash setup.sh update [--admin-local|--admin-standard]' ;;
+    esac
     ask 'Actualiser le gestionnaire de comptes, le lanceur et le démarrage Labwc depuis cette copie du projet ?' || exit 0
     step 'Mise à jour du kiosque'
     sudo bash install.sh update
-    step 'Mise à jour terminée. Rouvrir la session.'
+    if [[ -n $option ]]; then sudo bash install.sh "$option" "$(id -un)"; fi
+    step 'Mise à jour terminée. Fermer et rouvrir Utilisateurs Loxya.'
     exit 0
 fi
 
