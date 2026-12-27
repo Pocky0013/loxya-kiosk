@@ -23,6 +23,7 @@ fi
 if [[ $mode == undo ]]; then
     ask 'Restaurer le bureau et le formulaire d’origine ?' || exit 0
     sudo bash install.sh undo
+    sudo bash hardware/pwr.sh undo
     rm -f "$HOME/.local/share/applications/loxya-users.desktop"
     exit 0
 fi
@@ -134,6 +135,7 @@ if [[ $mode == customize ]]; then
         sudo apt-get install -y wayvnc
         sudo raspi-config nonint do_vnc 0
     fi
+    sudo bash hardware/pwr.sh
     if ask 'Configurer le boîtier facultatif (voir docs/boitier.md) ?'; then
         exec bash setup.sh hardware
     fi

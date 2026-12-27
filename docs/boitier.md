@@ -126,7 +126,15 @@ Sans `--poweroff`, la simulation est volontaire. Avec cette option, le journal d
 
 ### Voyants internes
 
-Les voyants matériels sont indépendants du ruban. Pour identifier celui du Pi, lister les noms avec `ls /sys/class/leds/`. Si `PWR` est présent, essayer temporairement `echo 0 | sudo tee /sys/class/leds/PWR/brightness`. Le redémarrage rétablit la configuration initiale. Cette commande retire un indicateur visuel d’alimentation. L’installateur ne change aucun voyant. Les LED propres aux accessoires peuvent rester allumées, y compris après l’arrêt de Linux. [Interface LED du noyau](https://docs.kernel.org/leds/leds-class.html).
+Le voyant rouge PWR du Pi est distinct du ruban, de la LED verte ACT et du voyant du HAT PoE. L’installation standard les laisse inchangés. Le réglage PWR est disponible même sans boîtier.
+
+Depuis le compte de maintenance, lancer `bash ~/loxya-kiosk/setup.sh customize`. Après WayVNC, répondre **o** pour éteindre PWR. Répondre **n** à la question suivante si les accessoires sont déjà installés. Pour rétablir PWR, relancer le même assistant et accepter le rétablissement. Entrée conserve toujours l’état configuré.
+
+- L’assistant écrit uniquement dans `/sys/class/leds/PWR/brightness`. L’effet immédiat a été observé sur le Pi 4B. Une règle udev dans `/etc/udev/rules.d/99-loxya-led.rules` répète l’extinction au démarrage de Linux. Vérifier après redémarrage avec `cat /sys/class/leds/PWR/brightness` (valeur attendue 0). Un bref éclairage au démarrage ou après arrêt reste possible. Un voyant éteint ne prouve pas que le Pi est hors tension.
+- Si PWR est absent, le réglage est ignoré. L’assistant reconnaît l’ancienne règle manuelle identique et propose son retrait. Il préserve les liens symboliques et les règles différentes. Le rétablissement demande le rallumage immédiat, puis le système reprend la gestion normale au prochain démarrage.
+- Le voyant rouge du Waveshare PoE HAT (E) reste indépendant. Pour limiter la fuite de lumière, masquer seulement le voyant avec un petit morceau d’adhésif isolant opaque, alimentation débranchée, sans couvrir les aérations.
+
+Voir aussi [interface LED du noyau](https://docs.kernel.org/leds/leds-class.html) et [règles udev](https://manpages.debian.org/trixie/udev/udev.7.en.html).
 
 ### Déconnexion et accès distant
 

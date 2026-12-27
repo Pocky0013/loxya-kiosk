@@ -15,7 +15,7 @@ Pour un essai sur microSD, sauvegarder les données puis choisir cette carte dan
 
 Le [démarrage rapide](../README.md#démarrage-rapide) installe un seul compte depuis SSH. Dans une copie Git existante, utiliser `bash setup.sh quick`. La procédure avancée ci-dessous est une alternative à cette installation, utile pour créer plusieurs comptes en une fois.
 
-Une fois installé, le compte de maintenance peut lancer `bash ~/loxya-kiosk/setup.sh customize`. Choisir séparément les images (dépôt privé ou fichiers dans `~/loxya-kiosk/local/`), WayVNC et le matériel. Lire les [prérequis GPIO et audio](boitier.md) avant le branchement. Les écrans personnalisés s’appliquent à la prochaine ouverture. Pour changer un profil matériel déjà installé, suivre la procédure de retrait du module.
+Une fois installé, le compte de maintenance peut lancer `bash ~/loxya-kiosk/setup.sh customize`. Choisir séparément les images (dépôt privé ou fichiers dans `~/loxya-kiosk/local/`), WayVNC, le voyant rouge PWR et le matériel. Appuyer sur Entrée pour conserver le réglage actuel du voyant. Le réglage PWR est indépendant du service des boutons et du ruban. Lire les [prérequis GPIO et audio](boitier.md) avant le branchement. Les écrans personnalisés s’appliquent à la prochaine ouverture. Pour changer un profil matériel déjà installé, suivre la procédure de retrait du module.
 
 ## 2. Récupérer le kit public
 

@@ -8,6 +8,10 @@
 
 Après une installation rapide, lancer `bash ~/loxya-kiosk/setup.sh customize` depuis le compte de maintenance. Pour un thème local, déposer préalablement les trois images dans `~/loxya-kiosk/local/`. Une copie privée dans `personal/` reste prioritaire.
 
+## Voyant rouge d’alimentation
+
+Pour modifier uniquement ce voyant, répondre **n** pour les images, **n** pour WayVNC, **o** pour éteindre ou rétablir PWR, puis **n** pour le boîtier. Vérifier le libellé avant de confirmer. L’option est omise si le voyant est indisponible. Le voyant vert et les LED du boîtier conservent leur réglage. Voir [Voyants internes](boitier.md#voyants-internes).
+
 ## Trois façons de préparer le terminal
 
 **Apparence du système.** Sur une copie neuve du projet, lancer `bash setup.sh` et répondre non à la question sur le dépôt privé. Aucun compte GitHub n’est nécessaire.
