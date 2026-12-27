@@ -26,9 +26,9 @@ cat > bin/sudo <<'MOCK'
 echo "$1" >> actions
 case "$1" in
     lightdm) printf 'A user-session=rpd-labwc\nB greeter-session=pi-greeter-labwc\n' ;;
-    adduser) touch operator ;;
+    adduser) touch operator "created-${!#}" ;;
     bash) shift; exec /bin/bash "$@" ;;
-    apt-get|raspi-config|groupadd|usermod|reboot) echo "$*" >> calls ;;
+    passwd|apt-get|raspi-config|groupadd|usermod|reboot) echo "$*" >> calls ;;
     *) exit 1 ;;
 esac
 MOCK
@@ -39,6 +39,8 @@ case "$*" in
     -nG) echo sudo ;;
     -nG\ staff) echo loxya ;;
     staff) test -e operator ;;
+    second) test -e created-second ;;
+    -nG\ second) echo loxya ;;
     *) exit 1 ;;
 esac
 MOCK
@@ -62,6 +64,11 @@ grep -q 'nonint do_vnc 0' calls
 grep -q 'nonint do_boot_behaviour B3' calls
 ! grep -q reboot calls || exit 1
 test -f operator
+if bash setup.sh add-user admin <<< o; then exit 1; fi
+if bash setup.sh add-user staff <<< o; then exit 1; fi
+bash setup.sh add-user second <<< o
+test -f created-second
+grep -qx "usermod -aG loxya second" calls
 grep -qx https://example.org root/opt/loxya-kiosk/url
 # Le parcours standard ne doit jamais installer V6.
 if grep -Eq 'gpiozero|lgpio|swaylock|python3-venv|wlr-randr' calls; then exit 1; fi
@@ -159,3 +166,21 @@ if grep -rE 'example.org|github.com|staff' home/.local/state; then exit 1; fi
 bash setup.sh undo <<< o
 sha256sum -c before
 echo 'Assistant OK'
+rm operator
+mv personal keep-theme
+: > calls
+bash setup.sh quick <<< $'https://example.org\nstaff\no\nn'
+test -f home/.local/share/applications/loxya-users.desktop
+cmp files/users.py root/opt/loxya-kiosk/users.py
+grep -qx 'passwd staff' calls
+grep -q 'usermod -aG loxya staff' calls
+if grep -Eq 'wayvnc|gpiozero|lgpio' calls; then exit 1; fi
+mkdir local
+cp source/*.png local/
+bash setup.sh customize <<< $'o\nn\nn\nn'
+cmp local/login.png root/opt/loxya-kiosk/login.png
+grep -q LoxyaKiosk root/etc/lightdm/pi-greeter.conf
+bash setup.sh undo <<< o
+test ! -f home/.local/share/applications/loxya-users.desktop
+sha256sum -c before
+echo 'Installation rapide OK'

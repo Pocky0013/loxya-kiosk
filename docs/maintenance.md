@@ -2,7 +2,11 @@
 
 ## Ajouter ou retirer un collaborateur
 
-Créer un compte Linux individuel avec `sudo adduser operateur`, puis `sudo usermod -aG loxya operateur`. La nouvelle appartenance prend effet à la prochaine connexion. Contrôler avec `id operateur`.
+Ouvrir la session graphique du compte ayant installé le kit. Dans le menu des applications, choisir **Utilisateurs Loxya**. Renseigner le nouvel identifiant et deux fois son mot de passe Linux (8 caractères minimum, sans deux-points), puis choisir **Créer le compte**. Autoriser l’action dans la fenêtre système de PolicyKit. Seuls les nouveaux comptes sont acceptés. En cas d’échec partiel, vérifier le compte et son appartenance au groupe avant de définir son mot de passe. Aucun mot de passe n’est enregistré par le kit. L’outil ne gère ni suppression ni attribution des droits dans l’application web.
+
+Depuis la copie du projet, le compte de maintenance lance `bash setup.sh add-user operateur`. Choisir un nouveau login et définir son mot de passe Linux dans le dialogue adduser. Les comptes existants sont refusés par cet assistant. Aucun redémarrage ni changement des autres postes. Le compte dans l’application Loxya reste indépendant.
+
+Créer manuellement un compte Linux individuel avec `sudo adduser operateur`, puis `sudo usermod -aG loxya operateur`. La nouvelle appartenance prend effet à la prochaine connexion. Contrôler avec `id operateur`.
 
 La commande `sudo gpasswd -d operateur loxya` rend le bureau ordinaire à la prochaine session. Elle ne désactive pas le compte, ne supprime pas les cookies et ne révoque pas les accès Loxya. Traiter séparément ces points lors d’un départ.
 
@@ -22,9 +26,9 @@ Sur le Pi testé, les deux fichiers indiquaient `NOOP-1`. Avec TigerVNC Viewer, 
 
 [Documentation Raspberry Pi sur les accès distants](https://www.raspberrypi.com/documentation/computers/remote-access.html)
 
-## Accessoires V6
+## Accessoires V6.1
 
-Le service facultatif se gère séparément. Contrôler le profil avec `systemctl cat loxya-v6` et les derniers événements avec `sudo journalctl -b -u loxya-v6 -u 'loxya-verrou-*' -n 60`. Après correction d’une erreur de configuration, lancer `sudo systemctl reset-failed loxya-v6` puis `sudo systemctl restart loxya-v6`. Son absence est normale sur un kiosque standard.
+Le service facultatif se gère séparément. Contrôler le profil avec `systemctl cat loxya-v6` et les derniers événements avec `sudo journalctl -b -u loxya-v6 -n 60`. Après correction d’une erreur de configuration, lancer `sudo systemctl reset-failed loxya-v6` puis `sudo systemctl restart loxya-v6`. Son absence est normale sur un kiosque standard.
 
 Consulter [le guide matériel](boitier.md) pour les options, les conflits de broches, l’audio analogique et le suivi VNC. Pour désactiver WayVNC, retirer aussi le suivi dans le profil V6.
 
@@ -42,7 +46,7 @@ Le lanceur effectue au maximum trois essais par session, séparés de trois seco
 
 ## Restaurer le bureau
 
-Si le module V6 est installé, exécuter d’abord `bash setup.sh hardware remove` depuis le dépôt. Cette opération laisse les comptes et les profils intacts.
+Si le module V6.1 est installé, exécuter d’abord `bash setup.sh hardware remove` depuis le dépôt. Cette opération laisse les comptes et les profils intacts.
 
 Depuis SSH, après fermeture des sessions concernées, lancer `sudo bash install.sh undo` dans le dépôt. La commande restaure le démarrage Labwc et, si personnalisé, le formulaire initial. Elle s’arrête en cas de modification concurrente. Comparer alors les fichiers avec les copies de `/var/lib/loxya-kiosk/original/` avant d’intervenir.
 
@@ -56,7 +60,7 @@ Fermer les sessions kiosque. Depuis le dépôt public, vérifier ses éventuelle
 git pull --ff-only && bash setup.sh update
 ```
 
-La mise à jour du kiosque ne remplace pas les accessoires. Pour actualiser la V6, suivre [le retrait et la réinstallation du module](boitier.md#diagnostic-et-retrait).
+La mise à jour du kiosque ne remplace pas les accessoires. Pour actualiser la V6.1, suivre [le retrait et la réinstallation du module](boitier.md#diagnostic-et-retrait).
 
 Cette commande remplace le lanceur Chromium et le démarrage Labwc. Elle conserve l’URL, les comptes, les profils, le thème et la sauvegarde initiale. Le script vérifie les fichiers gérés, sauvegarde la version précédente dans `/var/lib/loxya-kiosk/update.*` et tente de la rétablir en cas d’erreur de copie. Sur une ancienne installation sans copie de référence du lanceur, vérifier manuellement les adaptations avant la première mise à jour. Relire les notes de version si les dépendances ou le thème changent. Pour les PNG seuls, suivre [la mise à jour du thème](personnalisation.md#actualiser-un-thème-installé).
 

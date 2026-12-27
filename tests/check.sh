@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 bash tests/setup.sh
 bash -n hardware/install.sh
 python3 -B tests/hardware.py
+python3 -B tests/users.py
 bash -n install.sh
 bash -n files/kiosk.sh
 sh -n files/autostart

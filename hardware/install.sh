@@ -41,7 +41,7 @@ done
 python3 -I loxya_v6.py check "$@"
 packages=()
 if [[ $buttons == yes ]]; then
-    packages+=(python3-gpiozero python3-lgpio python3-gi swaylock)
+    packages+=(python3-gpiozero python3-lgpio)
 fi
 if [[ $led == yes ]]; then
     packages+=(python3-venv python3-dev build-essential)
@@ -53,10 +53,10 @@ fi
 apt-get update
 apt-get install -y "${packages[@]}"
 if [[ $buttons == yes ]]; then
-    for tool in dm-tool systemd-run loginctl swaylock; do
+    for tool in loginctl id; do
         command -v "$tool" >/dev/null || fail "Outil absent $tool"
     done
-    python3 -I -c 'import gpiozero, lgpio; from gi.repository import Gio, GLib'
+    python3 -I -c 'import gpiozero, lgpio'
 fi
 mkdir -m755 "$target"
 created=no
@@ -80,7 +80,7 @@ install -m644 loxya_v6.py "$target/loxya_v6.py"
 printf '%s\n' "$marker" > "$target/.managed"
 cat > "$target/unit" <<UNIT
 [Unit]
-Description=Terminal Loxya V6 - accessoires
+Description=Terminal Loxya V6.1 - accessoires
 After=systemd-logind.service display-manager.service
 Wants=systemd-logind.service
 StartLimitIntervalSec=60

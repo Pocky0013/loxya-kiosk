@@ -12,19 +12,30 @@ La version générique de ce dépôt appelle le lanceur depuis Labwc pour les co
 
 - Écran ASUS VA249HG, 23,8 pouces Full HD, HDMI et VESA 100 × 100. Bras mural adapté à la masse sans pied et à la paroi. Laisser du jeu aux câbles sur toute la course.
 - Pi fixé séparément, câble micro-HDMI vers HDMI de 2 m, clavier, souris et lecteur QR USB.
-- SSD SATA 2,5 pouces Kingston A400 240 Go et adaptateur StarTech USB 3 vers SATA. Démarrage et stabilité avec les périphériques branchés à confirmer.
+- SSD SATA 2,5 pouces Kingston A400 240 Go et adaptateur StarTech USB 3 vers SATA. Démarrage sur SSD testé. Contrôler encore la stabilité avec tous les périphériques en charge.
 - Boîtier imprimé en cours d’essai. Contrôler les dégagements du HAT, la ventilation et le budget électrique avec le SSD, le lecteur USB et le ruban.
 
-## Essais du boîtier V6
+## Essais du boîtier V6.1
 
-Sur la microSD, les deux touches TTP223 et les cinq WS2812B fonctionnent avec les broches du [guide V6](boitier.md). Le prototype a effectué un cycle arrêt et réveil avec le même capteur sur GPIO3. La bascule VNC a été testée sans écran avec la sortie virtuelle NOOP-1. La première recette de la V6 est encourageante. Le déverrouillage unique, la séparation entre comptes et le rendu HDMI restent à contrôler en conditions réelles sur le kit public.
+Les premiers essais sur microSD ont validé les deux capteurs TTP223 et les cinq WS2812B. Le suivi VNC a été essayé sans moniteur sur la sortie virtuelle NOOP-1.
+
+### Essai du 27 décembre 2026 sur SSD vierge
+
+Sur Raspberry Pi 4B, Trixie arm64, LightDM et Labwc, avec les [accessoires](boitier.md) facultatifs :
+
+- [x] Installation rapide depuis Git, création du compte et ouverture de la session du collaborateur.
+- [x] Détection du conflit audio/PWM. Reprise de l’installation des accessoires après redémarrage. Fonctionnement du ruban.
+- [x] Cadenas au relâchement, retour au choix des comptes LightDM et nouvelle connexion.
+- [x] Progression orange puis verte, arrêt au relâchement et réveil avec la même touche après correction de la boucle dans `012f8b6`.
+
+Le test de régression simule les boutons et le ruban jusqu’à l’appel de `systemctl`. Il vérifie aussi les appuis trop courts, les appuis prolongés au-delà du délai et le mode simulation. La CI ne coupe jamais l’alimentation du poste.
 
 Le service est facultatif. Sur un poste sans boîtier, vérifier que les sessions s’ouvrent et se ferment au clavier sans unité loxya-v6. Sur un poste équipé, effectuer également [les essais des touches et des LED](boitier.md#essai-sur-le-poste).
 
 ## Recette sur une installation neuve
 
 - [ ] Démarrage à froid sans utilisateur connecté, réseau opérationnel.
-- [ ] Compte de maintenance avec bureau normal.
+- [ ] Compte de maintenance avec bureau normal et ajout graphique d’un second collaborateur via **Utilisateurs Loxya**.
 - [ ] Deux utilisateurs avec profils indépendants, sans apparition du bureau.
 - [ ] Connexion Loxya, fermeture avec Alt + F4, retour au choix des comptes. Vérifier les cookies et la politique de session à la reconnexion.
 - [ ] Essai du scanner sur du matériel de test, contrôle des caractères et de la touche finale avant une opération réelle.

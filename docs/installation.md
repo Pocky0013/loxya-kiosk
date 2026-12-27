@@ -1,13 +1,21 @@
-# Installer un terminal sur un SSD vierge
+# Installer un terminal sur une microSD ou un SSD vierge
 
 Le projet fournit les scripts du kiosque. Raspberry Pi Imager fournit le système et APT télécharge les logiciels du kiosque depuis les dépôts de la distribution. Seule l’option ruban installe aussi un pilote via pip. Aucun fichier de la carte SD de test n’est nécessaire.
 
-## 1. Préparer le SSD
+## 1. Préparer le support
+
+Pour un essai sur microSD, sauvegarder les données puis choisir cette carte dans Imager et démarrer dessus. Ignorer le branchement USB du SSD. Choisir librement le login administrateur dans Imager. Le conserver hors du groupe `loxya`.
 
 1. Sur le Mac ou le PC, ouvrir [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Choisir le modèle de Raspberry et **Raspberry Pi OS avec bureau, Trixie 64 bits**. Vérifier la version proposée avant l’écriture. La variante Lite ne contient pas la session graphique requise.
 2. Identifier le SSD par sa capacité. **L’écriture efface le support sélectionné.** Personnaliser le nom du poste, par exemple `loxya-kiosk`, le clavier, le pays, le fuseau horaire et le Wi-Fi si nécessaire. Créer un administrateur, par exemple `maintenance`, et activer SSH. Privilégier une clé publique du poste de maintenance.
 3. Après vérification de l’écriture, éjecter le SSD. Pi éteint, retirer la carte SD et brancher le SSD sur un port USB 3. Démarrer avec une alimentation adaptée. Sur les premiers Pi 4, contrôler le [démarrage USB et le bootloader](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#usb-mass-storage-boot) en cas d’échec.
 4. Depuis le Mac, lancer `ssh maintenance@loxya-kiosk.local` en adaptant les noms. Si nécessaire, utiliser l’adresse IP du Pi. Les commandes suivantes s’exécutent **sur le Pi**, depuis le compte de maintenance.
+
+## Installation rapide ou avancée
+
+Le [démarrage rapide](../README.md#démarrage-rapide) installe un seul compte depuis SSH. Dans une copie Git existante, utiliser `bash setup.sh quick`. La procédure avancée ci-dessous est une alternative à cette installation, utile pour créer plusieurs comptes en une fois.
+
+Une fois installé, le compte de maintenance peut lancer `bash ~/loxya-kiosk/setup.sh customize`. Choisir séparément les images (dépôt privé ou fichiers dans `~/loxya-kiosk/local/`), WayVNC et le matériel. Lire les [prérequis GPIO et audio](boitier.md) avant le branchement. Les écrans personnalisés s’appliquent à la prochaine ouverture. Pour changer un profil matériel déjà installé, suivre la procédure de retrait du module.
 
 ## 2. Récupérer le kit public
 
@@ -50,6 +58,6 @@ systemctl is-enabled ssh
 
 Si le redémarrage a été différé, utiliser `sudo reboot` après fermeture des sessions. Tester deux utilisateurs, la fermeture avec Alt + F4, le scanner et le retour au bureau du compte de maintenance. Voir la [recette sur site](terrain.md) et les [procédures de maintenance](maintenance.md).
 
-## 5. Ajouter les accessoires V6 si le poste en est équipé
+## 5. Ajouter les accessoires V6.1 si le poste en est équipé
 
-Le poste standard est prêt après l’étape 4. Les accessoires ne dépendent ni du thème ni de WayVNC. Sur un Pi 4B équipé, consulter [le câblage et les prérequis](boitier.md) avant de raccorder les composants, puis exécuter `bash setup.sh hardware`. On peut installer les boutons seuls, le ruban seul ou l’ensemble. Tester le réveil et la protection de session avant la mise en service.
+Le poste standard est prêt après l’étape 4. Les accessoires ne dépendent ni du thème ni de WayVNC. Sur un Pi 4B équipé, consulter [le câblage et les prérequis](boitier.md) avant de raccorder les composants, puis exécuter `bash setup.sh hardware`. On peut installer les boutons seuls, le ruban seul ou l’ensemble. Tester la fin de session et le réveil avant la mise en service. Si la vérification PWM interrompt l’installation, suivre le [guide du boîtier](boitier.md), redémarrer puis relancer uniquement `bash ~/loxya-kiosk/setup.sh hardware`. Les images, les comptes et le réseau restent en place.

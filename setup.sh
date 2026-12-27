@@ -7,8 +7,8 @@ fail(){ echo "$*" >&2; exit 1; }
 PATH="$PATH:/usr/sbin:/sbin"
 mode=${1:-install}
 case "$mode" in
-    install|check|update|undo|hardware) ;;
-    *) fail 'Usage : bash setup.sh [check|install|update|undo|hardware]' ;;
+    install|quick|customize|check|update|undo|add-user|hardware) ;;
+    *) fail 'Usage : bash setup.sh [check|install|update|undo|add-user|hardware]' ;;
 esac
 ask(){
     local reply
@@ -22,7 +22,9 @@ if [[ $mode == hardware && ${2:-} == remove && $# == 2 ]]; then
 fi
 if [[ $mode == undo ]]; then
     ask 'Restaurer le bureau et le formulaire d’origine ?' || exit 0
-    exec sudo bash install.sh undo
+    sudo bash install.sh undo
+    rm -f "$HOME/.local/share/applications/loxya-users.desktop"
+    exit 0
 fi
 
 # Contrôles sans installation de paquet ni écriture système.
@@ -47,10 +49,22 @@ for file in install.sh personal.sh files/kiosk.sh files/autostart; do bash -n "$
 [[ -r files/gtk.css ]] || fail 'Thème absent.'
 echo 'Prérequis du bureau vérifiés.'
 [[ $mode != check ]] || exit 0
-if [[ $mode == install ]]; then
+if [[ $mode == install || $mode == quick ]]; then
     [[ ! -e $state ]] || fail 'Installation existante. Utiliser update ou undo.'
 else
     [[ -f $state/autostart && -f /opt/loxya-kiosk/.managed ]] || fail 'Installation gérée absente.'
+fi
+
+if [[ $mode == add-user ]]; then
+    [[ $# == 2 && $2 =~ ^[a-z][a-z0-9_-]{0,30}$ && $2 != root && $2 != loxya && $2 != "$(id -un)" ]] ||
+        fail 'Usage : bash setup.sh add-user nouveau_login'
+    if id "$2" >/dev/null 2>&1; then fail 'Ce compte existe déjà. Aucun changement.'; fi
+    ask "Créer le compte Linux $2 pour le kiosque ?" || exit 0
+    sudo adduser "$2"
+    sudo usermod -aG loxya "$2"
+    id -nG "$2" | grep -qw loxya || fail 'Groupe non appliqué.'
+    echo "Compte $2 prêt pour la prochaine connexion Linux."
+    exit 0
 fi
 
 if [[ $mode == hardware ]]; then
@@ -59,7 +73,7 @@ if [[ $mode == hardware ]]; then
     grep -aq 'Raspberry Pi 4 Model B' /proc/device-tree/model || fail 'Accessoires V6 prévus pour le Pi 4B.'
     echo 'Voir docs/boitier.md. Garder les GPIO libres de tout autre usage.'
     options=()
-    if ask 'Installer les deux touches GPIO17 et GPIO3 (I²C1 désactivé) ?'; then
+    if ask 'Installer les deux touches (déconnexion immédiate du kiosque, marche/arrêt) GPIO17 et GPIO3 (I²C1 désactivé) ?'; then
         options+=(--buttons)
         if ask 'Autoriser l’arrêt réel au relâchement entre 3 et 8 secondes, même sur l’écran de connexion ?'; then
             options+=(--poweroff)
@@ -72,7 +86,7 @@ if [[ $mode == hardware ]]; then
         options+=(--led)
     fi
     (( ${#options[@]} )) || { echo 'Aucun accessoire sélectionné.'; exit 0; }
-    echo "Options du service V6 : ${options[*]}"
+    echo "Options du service V6.1 : ${options[*]}"
     ask 'Installer et démarrer le service des accessoires ?' || exit 0
     exec sudo bash hardware/install.sh "${options[@]}"
 fi
@@ -106,6 +120,26 @@ private_images(){
     done
 }
 
+if [[ $mode == customize ]]; then
+    if ask 'Configurer les images de connexion et de démarrage ?'; then
+        if ask 'Utiliser un dépôt GitHub privé ?'; then
+            private_images
+        else
+            echo 'Placer login.png, transition.png et avatar.png dans le dossier local/ du kit.'
+        fi
+        sudo bash install.sh images
+    fi
+    if ask 'Activer WayVNC sur ce réseau de confiance ?'; then
+        sudo apt-get update
+        sudo apt-get install -y wayvnc
+        sudo raspi-config nonint do_vnc 0
+    fi
+    if ask 'Configurer le boîtier facultatif (voir docs/boitier.md) ?'; then
+        exec bash setup.sh hardware
+    fi
+    exit 0
+fi
+
 if [[ $mode == update ]]; then
     ask 'Actualiser le lanceur et le démarrage Labwc depuis cette copie du projet ?' || exit 0
     step 'Mise à jour du kiosque'
@@ -116,10 +150,15 @@ fi
 
 read -rp 'URL HTTPS de Loxya sans identifiants : ' url
 [[ $url =~ ^https://[[:alnum:].-]+(:[0-9]+)?(/[^[:space:]@?#]*)?$ ]] || fail 'Adresse HTTPS incorrecte.'
-read -rp 'Comptes Linux des collaborateurs séparés par des espaces : ' -a users
+if [[ $mode == quick ]]; then
+    read -rp 'Premier identifiant Linux du kiosque (différent du compte admin) : ' login
+    users=("$login")
+else
+    read -rp 'Comptes Linux des collaborateurs séparés par des espaces : ' -a users
+fi
 (( ${#users[@]} )) || fail 'Indiquer au moins un compte.'
 for user in "${users[@]}"; do
-    [[ $user =~ ^[a-z][a-z0-9_-]{0,30}$ && $user != "$(id -un)" && $user != root ]] || fail "Compte interdit : $user"
+    [[ $user =~ ^[a-z][a-z0-9_-]{0,30}$ && $user != "$(id -un)" && $user != root && $user != loxya ]] || fail "Compte interdit : $user"
     if id "$user" >/dev/null 2>&1; then
         uid=$(id -u "$user")
         [[ $uid -ge 1000 && $uid -lt 60000 ]] || fail 'Compte système interdit.'
@@ -128,16 +167,18 @@ for user in "${users[@]}"; do
     fi
 done
 vnc=no
-packages=(chromium kanshi swaybg openssh-client)
-if ask 'Activer WayVNC sur un réseau de confiance ?'; then
-    packages+=(wayvnc)
-    vnc=yes
-fi
+packages=(chromium kanshi swaybg openssh-client python3-gi gir1.2-gtk-3.0 pkexec)
 private=no
-if ask 'Récupérer les trois PNG depuis un dépôt GitHub privé ?'; then
-    private=yes
-else
-    echo 'Les images déjà présentes dans personal/ ou local/ seront détectées automatiquement.'
+if [[ $mode != quick ]]; then
+    if ask 'Activer WayVNC sur un réseau de confiance ?'; then
+        packages+=(wayvnc)
+        vnc=yes
+    fi
+    if ask 'Récupérer les trois PNG depuis un dépôt GitHub privé ?'; then
+        private=yes
+    else
+        echo 'Les images déjà présentes dans personal/ ou local/ seront détectées automatiquement.'
+    fi
 fi
 echo "Paquets : ${packages[*]}. Comptes : ${users[*]}. Connexion manuelle au démarrage."
 ask 'Appliquer cette configuration sur ce poste ?' || exit 0
@@ -151,7 +192,14 @@ fi
 step 'Comptes et groupe'
 sudo groupadd -f loxya
 for user in "${users[@]}"; do
-    if ! id "$user" >/dev/null 2>&1; then sudo adduser "$user"; fi
+    if ! id "$user" >/dev/null 2>&1; then
+        if [[ $mode == quick ]]; then
+            sudo adduser --disabled-password --comment '' "$user"
+            sudo passwd "$user"
+        else
+            sudo adduser "$user"
+        fi
+    fi
     sudo usermod -aG loxya "$user"
     id -nG "$user" | grep -qw loxya || fail 'Groupe non appliqué.'
 done
@@ -173,5 +221,6 @@ sudo bash install.sh "$url"
 cmp files/autostart /etc/xdg/labwc/autostart
 cmp files/kiosk.sh /opt/loxya-kiosk/kiosk.sh
 step 'Installation terminée. Vérifier le réseau et fermer les autres sessions avant redémarrage.'
-echo 'Facultatif après validation du bureau : bash setup.sh hardware (docs/boitier.md).'
+install -Dm644 files/loxya-users.desktop "$HOME/.local/share/applications/loxya-users.desktop"
+echo 'Bureau administrateur → Utilisateurs Loxya. Options : bash ~/loxya-kiosk/setup.sh customize'
 if ask 'Redémarrer maintenant ?'; then sudo reboot; fi
