@@ -277,7 +277,7 @@ def boucle(a, b, afficher, arret):
                 demande = pool.submit(relacher, capture)
             if not actions.cadenas:
                 capture = None
-            elif action == 'off':
+            if action == 'off':
                 if arret and demande is None:
                     log('Arrêt confirmé au relâchement')
                     return True

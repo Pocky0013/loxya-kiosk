@@ -12,6 +12,41 @@ import loxya_v6 as v
 
 class Tests(unittest.TestCase):
 
+    def test_arret_complet(self):
+        # Une itération toutes les 20 ms, de l'armement au retour de boucle.
+        for permission, duree, attendu in [(True, 4, True), (False, 4, False),
+                                           (True, 2, False), (True, 9, False)]:
+            with self.subTest(permission=permission, duree=duree):
+                gpio = Mock()
+                a, b = Mock(is_pressed=False), Mock(is_pressed=False)
+                gpio.Button.side_effect = [contextlib.nullcontext(a), contextlib.nullcontext(b)]
+                frames = []
+
+                def horloge():
+                    for i in range(600):
+                        b.is_pressed = 50 <= i < 50 + duree * 50
+                        yield i / 50
+                        yield i / 50
+                    raise KeyboardInterrupt
+
+                flags = ['run', '--buttons', '--led'] + (['--poweroff'] if permission else [])
+                with patch.dict(sys.modules, {'gpiozero': gpio}), patch.object(v, 'check_board'), \
+                        patch.object(v, 'session', return_value=('4','user',1002)), \
+                        patch.object(v, 'init_led', return_value=frames.append), \
+                        patch('builtins.open', return_value=contextlib.nullcontext(1)), \
+                        patch.object(v.fcntl, 'flock'), patch.object(v.time, 'sleep'), \
+                        patch.object(v.time, 'monotonic', side_effect=horloge()), \
+                        patch.object(v.subprocess, 'run') as system:
+                    with contextlib.suppress(KeyboardInterrupt):
+                        v.run(v.options(flags))
+                    if duree >= 3:
+                        self.assertIn([(0, 9, 0)] * 5, frames)
+                    if attendu:
+                        self.assertFalse(b.is_pressed)
+                        system.assert_called_once_with(['systemctl', '--no-block', 'poweroff'], check=True)
+                    else:
+                        system.assert_not_called()
+
     def test_seuils(self):
         for d in [.2, 2.99, 3, 4, 7.99, 8, 10]:
             a = v.Actions()
