@@ -91,11 +91,40 @@ def expiration(login):
     raise ValueError('Date d’expiration indisponible.')
 
 
+def verifier_dossier(login, uid):
+    home = Path('/home') / login
+    user = pwd.getpwnam(login)
+    if (user.pw_dir != str(home) or user.pw_uid != uid or home.resolve() != home
+            or not home.is_dir() or home.stat().st_uid != uid):
+        raise ValueError('Dossier personnel inhabituel ou absent. Suppression refusée.')
+    for other in pwd.getpwall():
+        if other.pw_name != login and (other.pw_uid == uid or
+                                      Path(other.pw_dir).is_relative_to(home)):
+            raise ValueError('Dossier ou identifiant numérique partagé. Suppression refusée.')
+    mounts = Path('/proc/self/mountinfo').read_text(errors='replace')
+    if any(Path(line.split()[4]).is_relative_to(home) for line in mounts.splitlines()):
+        raise ValueError('Démonter les volumes du dossier personnel avant de supprimer le compte.')
+
+
 def gerer(action, login, uid, secret=''):
     if collaborateur(login) != uid:
         raise ValueError('Compte modifié. Actualiser la liste.')
     path = marker(login, uid)
-    if action == 'password':
+    if action == 'delete':
+        if secret != login:
+            raise ValueError('Confirmation incorrecte.')
+        connected = sessions(local=False)
+        if connected is None or str(uid) in connected:
+            raise ValueError('Fermer toutes les sessions du compte et vérifier son état avant la suppression.')
+        verifier_dossier(login, uid)
+        try:
+            subprocess.run(['/usr/sbin/userdel', '--remove', login], check=True)
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode == 8:
+                raise ValueError('Ce compte est encore utilisé. Fermer ses applications puis réessayer.') from exc
+            raise
+        path.unlink(missing_ok=True)
+    elif action == 'password':
         if path.exists():
             raise ValueError('Réactiver le compte avant de modifier son mot de passe.')
         changer(login, secret)
@@ -118,14 +147,14 @@ def gerer(action, login, uid, secret=''):
         raise ValueError('Action inconnue.')
 
 
-def sessions():
+def sessions(local=True):
     try:
         output = subprocess.check_output(['/usr/bin/loginctl', 'list-sessions', '--no-legend',
                                           '--no-pager'], text=True, timeout=3)
     except (OSError, subprocess.SubprocessError):
         return None
     return {fields[1] for line in output.splitlines()
-            if len(fields := line.split()) >= 4 and fields[3] == 'seat0'}
+            if len(fields := line.split()) >= 4 and (not local or fields[3] == 'seat0')}
 
 
 def interface():
@@ -180,6 +209,7 @@ def interface():
     def selection(*_):
         item = selected()
         reset.set_sensitive(bool(item and not item[4]))
+        remove.set_sensitive(bool(item and item[2] == 'Fermée'))
         status.set_sensitive(bool(item))
         status.set_label('Réactiver' if item and item[4] else 'Suspendre')
 
@@ -208,7 +238,7 @@ def interface():
         if res.returncode:
             info.set_text(res.stdout.strip() or 'Autorisation annulée ou indisponible.')
             return
-        messages = {'create': 'Compte créé', 'password': 'Mot de passe modifié',
+        messages = {'delete': 'Compte et dossier personnel supprimés', 'create': 'Compte créé', 'password': 'Mot de passe modifié',
                     'pause': 'Nouvelles connexions suspendues', 'resume': 'Accès rétabli'}
         info.set_text(f'{login} — {messages[action]}.')
 
@@ -237,6 +267,7 @@ def interface():
         reveal = Gtk.CheckButton(label='Afficher les deux saisies')
         reveal.connect('toggled', montrer, first, second)
         body.add(reveal)
+        label(body, 'Après validation, Linux peut demander le mot de passe du compte administrateur.')
         error = label(body)
         second.connect('changed', lambda _: error.set_text(''))
         first.connect('changed', lambda _: error.set_text(''))
@@ -257,6 +288,28 @@ def interface():
             return
         dialog.destroy()
 
+    def supprimer(*_):
+        name, _, _, uid, _ = selected()
+        dialog = Gtk.Dialog(title='Suppression définitive', transient_for=win, modal=True)
+        dialog.add_button('Annuler', Gtk.ResponseType.CANCEL)
+        confirm = dialog.add_button('Supprimer définitivement', Gtk.ResponseType.OK)
+        confirm.get_style_context().add_class('destructive-action')
+        confirm.set_sensitive(False)
+        body = dialog.get_content_area()
+        body.set_border_width(16)
+        body.set_spacing(10)
+        label(body, f'Le compte Linux {name}, ses fichiers dans /home/{name}, son profil Chromium et sa boîte mail locale seront effacés. Cette action est irréversible. Le compte sur le site Loxya reste intact.')
+        label(body, f'Pour confirmer, retaper exactement « {name} ». Linux peut ensuite demander le mot de passe administrateur.')
+        entry = Gtk.Entry()
+        entry.connect('changed', lambda e: confirm.set_sensitive(e.get_text() == name))
+        body.add(entry)
+        dialog.show_all()
+        answer = dialog.run()
+        typed = entry.get_text()
+        dialog.destroy()
+        if answer == Gtk.ResponseType.OK and typed == name:
+            execute('delete', name, uid, typed)
+
     def toggle(*_):
         name, _, _, uid, paused = selected()
         question = ('Réactiver' if paused else 'Suspendre') + f' le compte Linux {name} ?'
@@ -272,6 +325,8 @@ def interface():
     button(header, 'Ajouter', lambda _: form(True)).get_style_context().add_class('suggested-action')
     reset = button(actions, 'Changer le mot de passe', lambda _: form(False))
     status = button(actions, 'Suspendre', toggle)
+    remove = button(actions, 'Supprimer…', supprimer)
+    remove.set_tooltip_text('La session doit être fermée. Actualiser après la déconnexion.')
     view.get_selection().connect('changed', selection)
     refresh()
     win.connect('destroy', Gtk.main_quit)
