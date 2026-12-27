@@ -2,7 +2,15 @@
 
 ## Ajouter ou retirer un collaborateur
 
-Ouvrir la session graphique du compte ayant installé le kit. Dans le menu des applications, choisir **Utilisateurs Loxya**. Renseigner le nouvel identifiant et deux fois son mot de passe Linux (8 caractères minimum, sans deux-points), puis choisir **Créer le compte**. Autoriser l’action dans la fenêtre système de PolicyKit. Seuls les nouveaux comptes sont acceptés. En cas d’échec partiel, vérifier le compte et son appartenance au groupe avant de définir son mot de passe. Aucun mot de passe n’est enregistré par le kit. L’outil ne gère ni suppression ni attribution des droits dans l’application web.
+Depuis la session de maintenance, ouvrir **Utilisateurs Loxya**. Les changements sont soumis à l’autorisation système de PolicyKit. La fenêtre d’autorisation peut demander le mot de passe administrateur. Le formulaire de l’application concerne celui du collaborateur.
+
+- **Ajouter** propose un identifiant Linux sans accents et en minuscules. Par exemple, `Mélanie` devient `melanie`. Vérifier l’aperçu avant de confirmer. Si ce login existe déjà, choisir un autre nom ou sélectionner le compte existant.
+- **Actualiser** relit la liste des membres du groupe loxya et les sessions locales de seat0. Une session ouverte ne signifie pas que la personne est connectée au site web. Les comptes sudo et système sont exclus.
+- **Changer le mot de passe** permet de définir un nouveau mot de passe, sans afficher l’ancien. L’application exige deux valeurs identiques, non vides et sur une seule ligne. Elle ne fixe aucune longueur minimale supplémentaire. Les règles Linux et PAM restent applicables. Choisir un mot de passe robuste, notamment si les connexions distantes sont permises.
+- **Afficher les deux saisies** dévoile uniquement les champs en cours dans cette fenêtre. Les espaces, les majuscules et les accents sont conservés dans le mot de passe. Via VNC, toute personne qui voit l’écran local verra aussi ces champs. Chaque formulaire commence masqué.
+- **Suspendre** bloque les prochaines connexions Linux du compte par expiration, sans supprimer ses données ni fermer les sessions existantes. Demander à l’utilisateur de se déconnecter. **Réactiver** annule uniquement une suspension enregistrée par le kit dans `/var/lib/loxya-kiosk/suspended/`. Les échéances externes sont préservées. La colonne Accès indique la suspension dans le kit, indépendamment des restrictions externes. Le compte reste dans le groupe loxya.
+
+Ces actions ne modifient pas les droits du site Loxya. Si Linux refuse le mot de passe après création, sélectionner le compte et réessayer avec **Changer le mot de passe**.
 
 Depuis la copie du projet, le compte de maintenance lance `bash setup.sh add-user operateur`. Choisir un nouveau login et définir son mot de passe Linux dans le dialogue adduser. Les comptes existants sont refusés par cet assistant. Aucun redémarrage ni changement des autres postes. Le compte dans l’application Loxya reste indépendant.
 
@@ -66,7 +74,7 @@ git pull --ff-only && bash setup.sh update
 
 La mise à jour du kiosque ne remplace pas les accessoires. Pour actualiser la V6.1, suivre [le retrait et la réinstallation du module](boitier.md#diagnostic-et-retrait).
 
-Cette commande remplace le lanceur Chromium et le démarrage Labwc. Elle conserve l’URL, les comptes, les profils, le thème et la sauvegarde initiale. Le script vérifie les fichiers gérés, sauvegarde la version précédente dans `/var/lib/loxya-kiosk/update.*` et tente de la rétablir en cas d’erreur de copie. Sur une ancienne installation sans copie de référence du lanceur, vérifier manuellement les adaptations avant la première mise à jour. Relire les notes de version si les dépendances ou le thème changent. Pour les PNG seuls, suivre [la mise à jour du thème](personnalisation.md#actualiser-un-thème-installé).
+Cette commande remplace le lanceur Chromium, le démarrage Labwc et le gestionnaire de comptes. Fermer puis rouvrir Utilisateurs Loxya. Elle conserve l’URL, les comptes, les profils, le thème et la sauvegarde initiale. Le script vérifie les fichiers gérés, sauvegarde la version précédente dans `/var/lib/loxya-kiosk/update.*` et tente de la rétablir en cas d’erreur de copie. Sur une ancienne installation sans copie de référence du lanceur, vérifier manuellement les adaptations avant la première mise à jour. Relire les notes de version si les dépendances ou le thème changent. Pour les PNG seuls, suivre [la mise à jour du thème](personnalisation.md#actualiser-un-thème-installé).
 
 ## Interruption de l’assistant
 

@@ -1,7 +1,9 @@
 import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'files'))
 import users
 
@@ -30,6 +32,76 @@ class Comptes(unittest.TestCase):
         self.assertEqual(membership.args[0], ['/usr/sbin/usermod','-aG','loxya','alice'])
         self.assertEqual(password.args[0], ['/usr/sbin/chpasswd'])
         self.assertEqual(password.kwargs['input'], 'alice:Exemple1234\n')
+
+
+    def test_login_et_mots_de_passe(self):
+        self.assertEqual(users.suggestion(' Mélanie '), 'melanie')
+        self.assertEqual(users.suggestion('ME\u0301LANIE'), 'melanie')
+        for value in ['7', 'é:ç', '  a b  ', '1234567']:
+            users.verifier(value, value)
+            with patch.object(users.subprocess, 'run') as run:
+                users.changer('melanie', value)
+                self.assertEqual(run.call_args.kwargs['input'], 'melanie:' + value + '\n')
+                self.assertEqual(run.call_args.args[0], ['/usr/sbin/chpasswd'])
+        for value in ['', 'a\rb', 'x\nroot:other', 'ab\x00']:
+            with self.assertRaises(ValueError):
+                users.verifier(value, value)
+        with self.assertRaises(ValueError):
+            users.verifier('abc', 'abC')
+
+    def test_affichage(self):
+        case, first, second = Mock(), Mock(), Mock()
+        for active in (True, False):
+            case.get_active.return_value = active
+            users.montrer(case, first, second)
+            for field in (first, second):
+                field.set_visibility.assert_called_with(active)
+                field.set_text.assert_not_called()
+        for value, hint in [('abc ', 'espace'), ('Abc', 'majuscule'), ('abc', 'clavier')]:
+            with self.assertRaisesRegex(ValueError, hint):
+                users.verifier(value, 'abc' if value != 'abc' else 'abx')
+        with self.assertRaisesRegex(ValueError, 'accents'):
+            users.verifier('é', 'e\u0301')
+
+    def test_protections(self):
+        with patch.object(users.grp, 'getgrnam', return_value=SimpleNamespace(gr_mem=['admin'], gr_gid=27)), \
+                patch.object(users.pwd, 'getpwnam', return_value=SimpleNamespace(pw_name='admin', pw_uid=1002, pw_gid=1002)), \
+                patch.object(users.os, 'getgrouplist', return_value=[1002, 27]) as groups, \
+                patch.object(users.subprocess, 'run') as run:
+            for login in ['root','admin','intrus']:
+                with self.assertRaises(ValueError):
+                    users.gerer('password', login, 1002, 'exemple')
+            groups.return_value = [1002]
+            with self.assertRaises(ValueError):
+                users.gerer('password', 'admin', 1999, 'exemple')
+            run.assert_not_called()
+
+    def test_suspension(self):
+        with TemporaryDirectory() as tmp, patch.object(users, 'STATE', Path(tmp)), \
+                patch.object(users, 'collaborateur', return_value=1002), \
+                patch.object(users.subprocess, 'check_output') as out, \
+                patch.object(users.subprocess, 'run') as run:
+            out.return_value = 'Account expires   : never\n'
+            users.gerer('pause', 'alice', 1002)
+            run.assert_called_once_with(['/usr/bin/chage','-E','1','alice'], check=True)
+            self.assertTrue(users.marker('alice',1002).exists())
+            with self.assertRaises(ValueError):
+                users.gerer('password', 'alice', 1002, 'x')
+            out.return_value = 'Account expires : 2027-01-01'
+            with self.assertRaises(ValueError):
+                users.gerer('resume', 'alice', 1002)
+            out.return_value = 'Account expires : 1970-01-02'
+            users.gerer('resume', 'alice', 1002)
+            run.assert_called_with(['/usr/bin/chage','-E','-1','alice'], check=True)
+            self.assertFalse(users.marker('alice',1002).exists())
+            with self.assertRaises(ValueError):
+                users.gerer('pause', 'alice', 1002)
+            users.gerer('password','alice',1002,'new')
+            self.assertEqual(run.call_args.kwargs['input'], 'alice:new\n')
+
+    def test_sessions(self):
+        with patch.object(users.subprocess, 'check_output', return_value='4 1002 alice seat0 x\n5 1003 bob - x'):
+            self.assertEqual(users.sessions(), {'1002'})
 
 
 if __name__ == '__main__':
